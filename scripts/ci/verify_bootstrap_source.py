@@ -86,7 +86,7 @@ def main():
         "checked_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
         "files": files, "lockfile_comparison": compare, "problems": problems,
         "status": "PASS" if ok else "FAIL",
-        "note": "lockfile 由 sandbox.yml 在乾淨 runner 以 PHP 8.5.12 與鎖定 Node 映像重新解析；逐位元組與已提交版本比對。",
+        "note": "lockfile 由 sandbox.yml 在乾淨 runner 以執行期同版本 PHP 與鎖定 Node 映像重新解析；逐位元組與已提交版本比對。",
     }
     (out_dir / "check.json").write_text(json.dumps(result, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     reg_path = ROOT / "tests/acceptance/registry.json"

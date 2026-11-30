@@ -4,22 +4,22 @@
   "source_commit": null,
   "platform": "linux/amd64",
   "php": {
-    "version": "8.5.12",
-    "image": "php:8.5.12-fpm-trixie",
-    "digest": "sha256:baf3ea13a8207fa18e1011bad1016e8b5e59fc974c6966d0efa6f36a16f875f0"
+    "version": "8.5.13",
+    "image": "php:8.5.13-fpm-trixie",
+    "digest": "sha256:d553ecd923f2c205b416b0823015d9dc1553ac6f45cc9eda534eccb5fa7fd1d9"
   },
   "wordpress": {
-    "version": "7.1.4",
-    "source_url": "https://downloads.wordpress.org/release/wordpress-7.1.4.zip",
-    "sha256": "a147146c159362778ecbbbfb07bb20ddf4e85b130f971c824e656a8f938c5f87",
-    "official_sha1": "b552c39cd95d89895b4e7a55af53a03687aff4f6",
-    "core_checksums_sha256": "10cf841c0a63458cf9a361a9c7758aac5e3bb1051e9ab64ba22989c598034827",
+    "version": "7.1.5",
+    "source_url": "https://downloads.wordpress.org/release/wordpress-7.1.5.zip",
+    "sha256": "cd44160a3fcce179fe170331132fcfc05e84e2f9284e2aad38df2aea6edaeab1",
+    "official_sha1": "d7d004a092a4e8f2b28dc8f4089a11fea9a38807",
+    "core_checksums_sha256": "9bbf7d304e23cdca5c0621bc5644dc56ce14fdd0e5b966edc99643ed7337660e",
     "locale_pack": {
       "locale": "zh_TW",
-      "version": "7.1.4",
-      "sha256": "a5fe391e41ec1e9f0681b7d4be8aeeaeaaa5c0cc142ce90b481c9bafb3e28ce2",
-      "vendored_file": "infra/third-party/wordpress/zh_TW-7.1.4.zip",
-      "source_url": "https://downloads.wordpress.org/translation/core/7.1.4/zh_TW.zip"
+      "version": "7.1.5",
+      "sha256": "62cb9a019b8f1dcbac3ef563fdf7cce8da9a61849f41ef49b1fc28dc8e6532c3",
+      "vendored_file": "infra/third-party/wordpress/zh_TW-7.1.5.zip",
+      "source_url": "https://downloads.wordpress.org/translation/core/7.1.5/zh_TW.zip"
     }
   },
   "laravel": {
@@ -29,11 +29,11 @@
   },
   "mysql": {
     "version": "8.4.13",
-    "image_digest": "sha256:a81d043930e51745522bd5c430961cf8286f0a23f0a9a2a6e0108f7ea71b0902"
+    "image_digest": "sha256:8c233bad33d520a7aae1c1e619c3a9775f4a1ba2d463d692fada04ec7f40be00"
   },
   "nginx": {
-    "version": "1.30.6",
-    "image_digest": "sha256:42c68eab6f7e22611786a9fe1d1c019e275c50185bd54b8f75dc2b9184322703"
+    "version": "1.30.8",
+    "image_digest": "sha256:755983e0e0e568e4c86297cc91485d7a6f9fb73e42d8a19cdba3eac9e8b8cfc9"
   },
   "composer": {
     "version": "2.11.1",
@@ -51,9 +51,10 @@
   "plugins": [
     {
       "name": "advanced-custom-fields",
-      "version": "6.8.11",
+      "version": "6.8.12",
       "source_url": "https://www.advancedcustomfields.com/latest/",
-      "sha256": "7e61d37796ff86392bd43b7c0921798f2ca0eb190423fd6e264d545d17ce6c67",
+      "vendored_file": "infra/third-party/wordpress/acf-6.8.12.zip",
+      "sha256": "eabc431f9b44097cca3606d0ece9971ae5569b53a4949aaf3931e0a4baf2b1b6",
       "license": "GPL-2.0-or-later"
     },
     {

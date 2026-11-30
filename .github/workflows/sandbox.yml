@@ -71,7 +71,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: 以執行期同版本 PHP 8.5.12（php-tools 目標）與鎖定 Node 映像重新解析 lockfile（不忽略平台需求）
+      - name: 以執行期同版本 PHP（php-tools 目標，版本見 infra/versions.env）與鎖定 Node 映像重新解析 lockfile（不忽略平台需求）
         run: |
           set -a; source infra/versions.env; set +a
           docker build -f infra/images/php/Dockerfile --target php-tools -t mysite/php-tools:bootstrap-source \

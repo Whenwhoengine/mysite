@@ -268,7 +268,7 @@ services:
       app-web: { condition: service_healthy }
       wp-web: { condition: service_healthy }
 
-  # 工具容器：artisan／PHPUnit（容器網路內，與執行期同一 PHP 8.5.12）；只在 tools／test profile 啟動
+  # 工具容器：artisan／PHPUnit（容器網路內，與執行期同一 PHP 版本）；只在 tools／test profile 啟動
   tools:
     image: ${MYSITE_TOOLS_IMAGE:-mysite/laravel-dev:local}
     profiles: ["tools", "test"]
