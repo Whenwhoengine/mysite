@@ -5,10 +5,10 @@
   "plan_sha256": "7a9dc8b969010117a9d7e2bef11f92a4eb1ac8a4c0d4c12cc077d512b16b41c1",
   "prompt_sha256": "b92cf5809217107abb54073225db77c99b1ca6782d26a33bb9a6803aab40393b",
   "source_plan_file": "docs/規劃書v5.md",
-  "updated_at": "2026-11-07T14:58:03Z",
+  "updated_at": "2026-11-30T10:00:00Z",
   "execution_backend": "claude-cloud-compose",
   "working_branch": "claude/happy-euler-evh676",
-  "source_commit": "93740934565b6187a92a2badc2f6714671960171",
+  "source_commit": "35a21fbb9c45670551d2a9ff23017bb9999129b1",
   "delivery_state": "CI_VERIFIED",
   "milestones": {
     "M0": "VERIFIED",
@@ -27,7 +27,7 @@
     "M10-B": "BLOCKED_EXTERNAL"
   },
   "active_task_id": "M9A-01",
-  "last_verification_ref": "GitHub Actions run 42367975052（push，受測 commit 9374093＝PR #5 語系包重新固定；main 合併提交 3aa3ade 內容相同）：content 與 simulation 全部步驟通過；PR 輪 run 42374411355 同樣全綠；證據 docs/evidence/gha-42367975052-1-*；EXEC-03 證據 docs/evidence/bootstrap-source-41973465852/；登錄表 PASS 89、BLOCKED_EXTERNAL 7、FAIL 0、NOT_RUN 0",
+  "last_verification_ref": "GitHub Actions run 46386015366（push，受測 commit 35a21fb＝PR #11 ADR-017 移除 ACF）：content 與 simulation 全部步驟通過；PR 輪 run 46386027122 同樣全綠；證據 docs/evidence/gha-46386015366-1-*；EXEC-03 證據 docs/evidence/bootstrap-source-41973465852/；登錄表 PASS 89、BLOCKED_EXTERNAL 7、FAIL 0、NOT_RUN 0",
   "production_release_id": null,
   "external_blocker_ids": [
     "BLK-HOST-01",
