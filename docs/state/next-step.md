@@ -15,6 +15,9 @@
   - 本 VM 實測：清空 `app/vendor` 後重跑 bootstrap 成功、doctor 14 項全過；重試邏輯另以假 composer 測過四種情況。CI 只跑 testing 環境，不涵蓋這條 development 路徑。
   - 注意：source 模式的 `app/vendor` 約 7.5GB（含完整 git 歷史），Composer 快取約 6.7GB；VM 磁碟額度有限，不要另外複製 vendor。
 - PR #3 合併後 main 的 CI（run 42359119404）在 bootstrap 以「SHA-256 不符：zh_TW.zip」中止：WordPress.org 的語系包網址會在譯者更新後重新產生，原固定的 hash 失效（不是程式問題）。PR #5 依原選取規則改用 zh_TW 7.1.4 套件並查核內容只有翻譯資料（`docs/版本查核.md`「語系包重新固定」）。2026-11-08 再次發生後，依委託人裁定根治：語系包改由本專案保存已查核副本（`infra/third-party/wordpress/`），建置不再下載。
+- 2026-11-30 安全更新與 ADR-017：
+  - PR #10（已合併）：PHP 8.5.13、Nginx 1.30.8、MySQL 映像重建版、Symfony／webauthn-lib 修補版、WordPress 7.1.5 與 zh_TW 7.1.5 語系包。
+  - ADR-017（PR #11）：移除 ACF，內容欄位改由 site-content 以 WordPress 內建 post meta 註冊（`includes/fields.php`、`assets/editor-fields.js`）。CI run 46386015366（受測 `35a21fb`）content 與 simulation 全綠，證據 `docs/evidence/gha-46386015366-1-*`；WP 契約新增 `wp02_fields_revision_restore_and_autosave_permission`、改寫 `wp09_no_third_party_field_plugin`；selftest 116 項。`wp/acf-json/`、`includes/acf.php`、`infra/third-party/wordpress/acf-6.8.12.zip` 已不使用，等委託人核准刪除。
 - 目前任務：`M9A-01`（staging 主機開通與部署），被 BLK-HOST-01、BLK-DNS-01 阻擋，等委託人提供主機與網域。
 - 第一個可執行的下一步：委託人提供常駐 Linux 主機（或核准供應商與月費上限）與網域後，依 `docs/runbooks/主機開通.md` 的 P0–P8 進行，再跑 staging 驗收（OPS-02、08、09、10、13）。
 - 尚待真實環境的其他驗收：

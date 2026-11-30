@@ -139,14 +139,13 @@ fi
 wp_fetch() { curl -fsS --max-time 30 "https://www.wpvulnerability.net/$1/" -o "$2"; }
 ok=1
 wp_fetch "core/${WORDPRESS_VERSION}" "$out/wpvuln-core.json" || ok=0
-wp_fetch "plugin/advanced-custom-fields" "$out/wpvuln-acf.json" || ok=0
 wp_fetch "plugin/two-factor" "$out/wpvuln-two-factor.json" || ok=0
 if (( ! ok )); then
   record wp-plugin-scan FAIL "無法取得 WPVulnerability 資料（網路或服務異常）；外掛弱點未掃描"
 else
-  verdict="$(python3 -I - "$out" "$WORDPRESS_VERSION" "$ACF_VERSION" "$TWO_FACTOR_VERSION" <<'PY'
+  verdict="$(python3 -I - "$out" "$WORDPRESS_VERSION" "$TWO_FACTOR_VERSION" <<'PY'
 import json, re, sys
-out, core_v, acf_v, tf_v = sys.argv[1:5]
+out, core_v, tf_v = sys.argv[1:4]
 def ver(s):
     return tuple(int(x) for x in re.findall(r"\d+", s or "0")[:4]) or (0,)
 def cmp_ok(v, op, ref):
@@ -155,7 +154,7 @@ def cmp_ok(v, op, ref):
     a, b = ver(v), ver(ref)
     return {"lt": a < b, "le": a <= b, "gt": a > b, "ge": a >= b, "eq": a == b}.get(op or "", False)
 rows, blocking, minor = [], [], []
-for name, f, v in (("WordPress 核心", "wpvuln-core.json", core_v), ("ACF", "wpvuln-acf.json", acf_v), ("Two Factor", "wpvuln-two-factor.json", tf_v)):
+for name, f, v in (("WordPress 核心", "wpvuln-core.json", core_v), ("Two Factor", "wpvuln-two-factor.json", tf_v)):
     d = json.load(open(f"{out}/{f}", encoding="utf-8"))
     if d.get("error") not in (0, None):
         print(f"FAIL|{name} 查詢錯誤：{d.get('message')}")

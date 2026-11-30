@@ -275,6 +275,30 @@ final class Setup {
 			// 本外掛從不移除這些能力；缺少代表環境另有問題，必須人工處理。
 			\WP_CLI::warning( 'administrator 缺少核心能力（本外掛未移除，請人工檢查）：' . implode( ',', $missing ) );
 		}
+		$retired = self::drop_retired_plugin_records();
+		if ( $retired ) {
+			\WP_CLI::log( '已移除不存在外掛的啟用紀錄（ADR-017 改用內建欄位）：' . implode( ',', $retired ) );
+		}
 		flush_rewrite_rules( false );
+	}
+
+	/**
+	 * ADR-017 移除 ACF 後，舊資料庫可能仍記著它是啟用中；檔案不存在時移除該筆紀錄（只處理本專案曾安裝的 ACF）。
+	 *
+	 * @return string[] 被移除的紀錄。
+	 */
+	public static function drop_retired_plugin_records(): array {
+		$retired = array( 'advanced-custom-fields/acf.php' );
+		$active  = (array) get_option( 'active_plugins', array() );
+		$gone    = array_values(
+			array_filter(
+				$retired,
+				static fn( $plugin ) => in_array( $plugin, $active, true ) && ! file_exists( WP_PLUGIN_DIR . '/' . $plugin )
+			)
+		);
+		if ( $gone ) {
+			update_option( 'active_plugins', array_values( array_diff( $active, $gone ) ) );
+		}
+		return $gone;
 	}
 }

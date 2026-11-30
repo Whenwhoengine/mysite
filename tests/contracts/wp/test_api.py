@@ -307,20 +307,24 @@ def dat04(ctx: Context) -> str | None:
 @contract("wp02_types_fields_tables_rebuildable", ["WP-02"], "api")
 def wp02(ctx: Context) -> str | None:
     info = wp_eval_json(r"""
-$out = array('types' => array(), 'groups' => array(), 'tables' => array(), 'db_version' => get_option('site_content_db_version'), 'acf_cpt' => array());
+$out = array('types' => array(), 'fields' => array(), 'tables' => array(), 'db_version' => get_option('site_content_db_version'));
 foreach (array('sc_video','sc_podcast') as $t) {
   $o = get_post_type_object($t);
   $out['types'][$t] = $o ? array('rest' => (bool) $o->show_in_rest, 'cap' => $o->cap->edit_posts, 'tax' => get_object_taxonomies($t), 'map' => (bool) $o->map_meta_cap) : null;
 }
-if (function_exists('acf_get_field_groups')) {
-  foreach (acf_get_field_groups() as $g) {
-    $fields = array_map(fn($f) => $f['name'], acf_get_fields($g));
-    $out['groups'][$g['key']] = array('local' => $g['local'] ?? '', 'fields' => $fields, 'id' => $g['ID'] ?? 0);
+foreach (array('post','page','sc_video','sc_podcast') as $t) {
+  foreach (get_registered_meta_keys('post', $t) as $key => $args) {
+    if (strpos($key, 'sc_') !== 0) { continue; }
+    $out['fields'][$t][$key] = array(
+      'type' => $args['type'], 'single' => (bool) $args['single'],
+      'context' => is_array($args['show_in_rest']) ? ($args['show_in_rest']['schema']['context'] ?? array()) : array(),
+      'revisions' => (bool) ($args['revisions_enabled'] ?? false), 'protected' => is_protected_meta($key, 'post'),
+      'auth' => is_callable($args['auth_callback'] ?? null),
+    );
   }
 }
 global $wpdb;
 foreach (array('outbox','index','preview_snapshots') as $t) { $out['tables'][$t] = (bool) $wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s', $wpdb->prefix . 'site_content_' . $t)); }
-$out['acf_cpt'] = function_exists('acf_get_internal_post_type_posts') ? count(acf_get_internal_post_type_posts('acf-post-type')) : 0;
 echo wp_json_encode($out);
 """)
     for t in ("sc_video", "sc_podcast"):
@@ -328,33 +332,43 @@ echo wp_json_encode($out);
         check(ti is not None and ti["rest"] and ti["map"], f"{t} 未註冊或未開 REST／map_meta_cap")
         check("category" in ti["tax"] and "post_tag" in ti["tax"], f"{t} 應共用 category 與 post_tag")
         check(ti["cap"] == ("edit_sc_videos" if t == "sc_video" else "edit_sc_podcasts"), f"{t} capability_type 不符：{ti['cap']}")
-    expected = {"group_sc_video": {"sc_youtube_url", "sc_duration_seconds"},
-                "group_sc_podcast": {"sc_audio_attachment", "sc_audio_url", "sc_duration_seconds"},
-                "group_sc_common": {"sc_is_sample", "sc_exclude"}}
-    for key, fields in expected.items():
-        g = info["groups"].get(key)
-        check(g is not None, f"ACF 欄位群組 {key} 未載入")
-        check(g["local"] == "json" and not g["id"], f"{key} 應只來自 Local JSON（不在資料庫）：{g}")
-        check(set(g["fields"]) == fields, f"{key} 欄位不符：{g['fields']}")
+    # 內容欄位由外掛程式註冊（ADR-017，取代 ACF Local JSON）：重建環境即自動存在，不需人工補欄位。
+    common = {"sc_is_sample": "boolean", "sc_exclude": "boolean"}
+    expected = {"post": common, "page": common,
+                "sc_video": {**common, "sc_youtube_url": "string", "sc_duration_seconds": "integer"},
+                "sc_podcast": {**common, "sc_audio_attachment": "integer", "sc_audio_url": "string", "sc_duration_seconds": "integer"}}
+    for t, fields in expected.items():
+        got = info["fields"].get(t) or {}
+        check(set(got) == set(fields), f"{t} 欄位不符：{sorted(got)}")
+        for key, typ in fields.items():
+            f = got[key]
+            check(f["type"] == typ and f["single"], f"{t}.{key} 型別應為單值 {typ}：{f}")
+            check(f["context"] == ["edit"], f"{t}.{key} 只能在編輯情境經 REST 回傳：{f['context']}")
+            check(f["protected"] and f["auth"], f"{t}.{key} 應為受保護 meta 且有權限檢查：{f}")
+            # 進預覽快照的欄位啟用修訂（API-12）；sc_exclude 不啟用，還原舊修訂不得解除下架。
+            check(f["revisions"] == (key != "sc_exclude"), f"{t}.{key} 修訂設定不符：{f['revisions']}")
     check(all(info["tables"].values()), f"外掛資料表缺漏：{info['tables']}")
     check(info["db_version"] == "1", "site_content_db_version 應為 1")
-    check(info["acf_cpt"] == 0, "ACF 不得另行註冊 CPT")
     # setup 冪等：再跑一次不出錯、資料表仍在。
     wp("site-content", "setup")
     return None
 
 
-@contract("wp09_acf_version_traceable", ["WP-09"], "api")
+@contract("wp09_no_third_party_field_plugin", ["WP-09"], "api")
 def wp09(ctx: Context) -> str | None:
     versions = (ROOT / "infra" / "versions.env").read_text(encoding="utf-8")
-    m = re.search(r"^ACF_VERSION=(\S+)$", versions, re.M)
-    check(m is not None, "infra/versions.env 缺少 ACF_VERSION")
-    got = wp("plugin", "get", "advanced-custom-fields", "--field=version").stdout.strip()
-    status = wp("plugin", "get", "advanced-custom-fields", "--field=status").stdout.strip()
-    check(got == m.group(1), f"執行中的 ACF 版本 {got} 與 versions.env {m.group(1)} 不符")
-    check(status == "active", "ACF 應為啟用狀態")
-    check(re.search(r"^ACF_ZIP_SHA256=[0-9a-f]{64}$", versions, re.M) is not None, "versions.env 應鎖定 ACF zip SHA-256")
-    return "版本一致；zip hash 於映像建置時由 Dockerfile sha256sum 驗證"
+    check(re.search(r"^ACF_", versions, re.M) is None, "infra/versions.env 不應再鎖定 ACF（ADR-017 改用內建欄位）")
+    plugins = [p for p in json.loads(wp("plugin", "list", "--fields=name,status,version", "--format=json").stdout or "[]")
+               if p["status"] not in ("must-use", "dropin")]
+    names = {p["name"]: p for p in plugins}
+    check("advanced-custom-fields" not in names, f"映像不應再包含 ACF：{names.get('advanced-custom-fields')}")
+    check(set(names) == {"site-content", "two-factor"}, f"只允許本專案外掛與 Two Factor：{sorted(names)}")
+    check(all(p["status"] == "active" for p in plugins), f"外掛應全部啟用：{plugins}")
+    check(re.search(r"^TWO_FACTOR_VERSION=" + re.escape(names["two-factor"]["version"]) + r"$", versions, re.M) is not None,
+          f"Two Factor 執行中版本 {names['two-factor']['version']} 與 versions.env 不符")
+    active = json.loads(wp("option", "get", "active_plugins", "--format=json").stdout or "[]")
+    check("advanced-custom-fields/acf.php" not in active, f"資料庫不應殘留 ACF 啟用紀錄：{active}")
+    return "第三方外掛只剩 Two Factor，版本與 versions.env 一致；zip hash 於映像建置時由 Dockerfile sha256sum 驗證"
 
 
 @contract("seed_idempotent_and_refused_in_production", ["CLD-05"], "api")

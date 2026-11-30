@@ -257,7 +257,7 @@ if ! wp_run core is-installed >/dev/null 2>&1; then
     < "$MD_SECRETS_DIR/wp_admin_password" >/dev/null || fail WP_INSTALL_FAILED "$EXIT_DEPLOY_INCOMPLETE" "WordPress 首次安裝失敗"
   md_event INFO wp_first_install "WordPress 首次安裝完成（核准參照：${first_install_ref}；管理員密碼只在秘密檔）"
 fi
-{ wp_run plugin activate advanced-custom-fields two-factor site-content --quiet \
+{ wp_run plugin activate two-factor site-content --quiet \
   && wp_run core update-db --quiet && wp_run site-content setup; } >/dev/null \
   || { [[ "$cls" == none || "$cls" == expand ]] && restore_old_service; fail WP_SETUP_FAILED "$EXIT_DEPLOY_INCOMPLETE" "WordPress 外掛 setup 失敗"; }
 if grep -q '^PENDING-BOOTSTRAP-' "$MD_SECRETS_DIR/wp_service_app_password" 2>/dev/null; then

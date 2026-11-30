@@ -12,7 +12,7 @@ usage() {
   - 儲存庫身分、分支、提交
   - CPU 架構、磁碟、記憶體
   - Docker CLI／daemon／Compose、基底映像可否拉取、容器可否實際啟動
-  - 必要網路來源（套件、WordPress、ACF）
+  - 必要網路來源（套件、WordPress）
 報告寫入 .runtime/evidence/cloud-preflight.txt，不輸出環境變數或憑證。
 
 exit code：0 可用 Claude 雲端 Compose；20 缺外部前置；21 建議改用 GitHub Actions。
@@ -77,7 +77,6 @@ for url in \
   https://repo.packagist.org/packages.json \
   https://api.wordpress.org/core/version-check/1.7/ \
   https://registry.npmjs.org/ \
-  https://www.advancedcustomfields.com/ \
   https://deb.debian.org/debian/ ; do
   code="$(curl -s -o /dev/null -w '%{http_code}' -m 15 "$url" || echo 000)"
   rec "net ${url} http=${code}"

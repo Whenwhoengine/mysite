@@ -57,7 +57,7 @@ def preview(ctx: Context) -> str | None:
     created = s.rest("POST", "/wp/v2/sc_video", {
         "title": f"預覽草稿 sc-preview-marker-{stamp}", "status": "draft", "featured_media": m1_id,
         "content": "<!-- wp:paragraph --><p>預覽正文 A</p><!-- /wp:paragraph -->",
-        "acf": {"sc_youtube_url": "https://youtu.be/PreviewAAAA", "sc_duration_seconds": 60},
+        "meta": {"sc_youtube_url": "https://youtu.be/PreviewAAAA", "sc_duration_seconds": 60},
     })
     check(created.status == 201, f"建立草稿影片失敗：{created.status}")
     vid = ctx.track_post(created.json()["id"])
@@ -83,7 +83,7 @@ def preview(ctx: Context) -> str | None:
     data = ok.json()["data"]
     check(data["preview"] is True and data["snapshot_id"] == claims["sid"] and data["revision_id"] == claims["rev"], "預覽回應的 preview／snapshot_id／revision_id 不符")
     check(data["title"] == ctx.cache["preview_title"] and "預覽正文 A（autosave）" in data["body_html"], "快照應包含 autosave 的標題與正文")
-    check(data["video"]["youtube_id"] == "PreviewAAAA" and data["cover"]["url"].endswith(".png"), "快照應包含 ACF 欄位與封面")
+    check(data["video"]["youtube_id"] == "PreviewAAAA" and data["cover"]["url"].endswith(".png"), "快照應包含內容欄位與封面")
     cover_a = data["cover"]["url"]
     check(ok.headers.get("cache-control") == "private, no-store", f"預覽回應 Cache-Control 應為 private, no-store：{ok.headers.get('cache-control')}")
     check("noindex" in ok.headers.get("x-robots-tag", "") and "no-referrer" in ok.headers.get("referrer-policy", "").split(", "), "預覽回應缺少 noindex 或 no-referrer")
@@ -91,10 +91,10 @@ def preview(ctx: Context) -> str | None:
     replay = _get("video", vid, claims["sid"], ticket)
     check(replay.status == 200, "WP 端不限制同 jti 重複讀取（單次使用由 Laravel 交換端負責）")
 
-    # API-12：之後修改正文、ACF 與封面，舊快照不變；新預覽三者一起更新。
+    # API-12：之後修改正文、內容欄位與封面，舊快照不變；新預覽三者一起更新。
     upd = s.rest("POST", f"/wp/v2/sc_video/{vid}", {"title": f"預覽草稿 B sc-preview-marker-{stamp}", "featured_media": m2_id,
                                                      "content": "<!-- wp:paragraph --><p>預覽正文 B</p><!-- /wp:paragraph -->",
-                                                     "acf": {"sc_youtube_url": "https://youtu.be/PreviewBBBB"}})
+                                                     "meta": {"sc_youtube_url": "https://youtu.be/PreviewBBBB"}})
     check(upd.status == 200, "修改草稿失敗")
     old = _get("video", vid, claims["sid"], ticket).json()["data"]
     check(old["title"] == ctx.cache["preview_title"] and old["video"]["youtube_id"] == "PreviewAAAA" and old["cover"]["url"] == cover_a, "舊快照被後續修改影響（混合版本）")
@@ -103,15 +103,26 @@ def preview(ctx: Context) -> str | None:
     ticket_b, claims_b = _issue(ctx, vid, "sc_video")
     new = _get("video", vid, claims_b["sid"], ticket_b).json()["data"]
     check(new["title"].startswith("預覽草稿 B") and "預覽正文 B" in new["body_html"] and new["video"]["youtube_id"] == "PreviewBBBB" and new["cover"]["url"] != cover_a,
-          "新快照的正文、ACF 與封面應來自同一版本")
+          "新快照的正文、內容欄位與封面應來自同一版本")
     check(claims_b["sid"] != claims["sid"] and claims_b["jti"] != claims["jti"], "每次預覽應有新的 sid 與 jti")
+
+    # 區塊編輯器按「預覽」時，自動儲存請求帶著尚未儲存的欄位值；作者自己的草稿也要反映在預覽（ADR-017）。
+    auto = s.rest("POST", f"/wp/v2/sc_video/{vid}/autosaves", {"title": ctx.cache["preview_title"], "content": ctx.cache["preview_content"],
+                                                              "meta": {"sc_youtube_url": "https://youtu.be/PreviewDDDD", "sc_duration_seconds": 90}})
+    check(auto.status in (200, 201), f"帶欄位的自動儲存應成功，實得 {auto.status}：{auto.text[:200]}")
+    ticket_d, claims_d = _issue(ctx, vid, "sc_video")
+    new_d = _get("video", vid, claims_d["sid"], ticket_d).json()["data"]
+    check(new_d["video"] == {"youtube_id": "PreviewDDDD", "youtube_url": "https://www.youtube.com/watch?v=PreviewDDDD", "duration_seconds": 90},
+          f"預覽應反映自動儲存帶來的欄位值：{new_d['video']}")
+    bad_auto = s.rest("POST", f"/wp/v2/sc_video/{vid}/autosaves", {"meta": {"sc_youtube_url": "https://evil.example/x"}})
+    check(bad_auto.status == 400 and bad_auto.json().get("code") == "site_content_invalid_field", f"自動儲存也要驗證欄位：{bad_auto.status}")
 
     # API-13：預覽內容不進公開列表與搜尋。
     check(public_get(f"/videos/{vid}").status == 404, "草稿不得出現在公開單篇")
     check(public_get("/search", {"q": f"sc-preview-marker-{stamp}"}).json()["meta"]["total"] == 0, "草稿不得出現在公開搜尋")
 
     # API-11：各種不合法情境。
-    other = s.rest("POST", "/wp/v2/sc_video", {"title": "預覽跨內容對照", "status": "draft", "acf": {"sc_youtube_url": "https://youtu.be/PreviewCCCC"}})
+    other = s.rest("POST", "/wp/v2/sc_video", {"title": "預覽跨內容對照", "status": "draft", "meta": {"sc_youtube_url": "https://youtu.be/PreviewCCCC"}})
     other_id = ctx.track_post(other.json()["id"])
     now = int(time.time())
     base = dict(claims_b)

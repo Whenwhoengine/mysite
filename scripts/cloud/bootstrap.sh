@@ -241,7 +241,7 @@ if ! wp core is-installed >/dev/null 2>&1; then
 fi
 ms_compose exec -T wp-php php /opt/mysite/verify-core.php /var/www/wp /opt/mysite/wp-core-checksums.json >/dev/null \
   || ms_die "$EXIT_TEST_FAIL" "WordPress 核心 checksum 不符"
-wp plugin activate advanced-custom-fields two-factor site-content --quiet
+wp plugin activate two-factor site-content --quiet
 wp site-content setup
 wp site switch-language zh_TW --quiet 2>/dev/null || wp language core activate zh_TW --quiet
 wp option update timezone_string 'Asia/Taipei' --quiet

@@ -174,32 +174,28 @@ RUN set -eux; printf '# 測試映像：設定全由環境變數注入；此檔�
     chown -R www-data:www-data storage bootstrap/cache
 
 # ---------------------------------------------------------------------------
-# wp-core：驗證並展開 WordPress 核心、語系包與核准外掛（只信任 hash 相符的 zip）
+# wp-core：驗證並展開 WordPress 核心、語系包與核准外掛（只信任 hash 相符的 zip；內容欄位由 site-content 以內建 post meta 提供，不裝 ACF，ADR-017）
 # ---------------------------------------------------------------------------
 FROM php-tools AS wp-core
 ARG WORDPRESS_VERSION
 ARG WORDPRESS_ZIP_SHA256
-ARG ACF_ZIP_SHA256
 ARG TWO_FACTOR_ZIP_SHA256
 ARG WP_ZH_TW_LANGPACK_SHA256
 ARG WP_CORE_CHECKSUMS_SHA256
-COPY --from=dist wordpress.zip acf.zip two-factor.zip zh_TW.zip wp-core-checksums.json /tmp/dist/
+COPY --from=dist wordpress.zip two-factor.zip zh_TW.zip wp-core-checksums.json /tmp/dist/
 RUN set -eux; \
     cd /tmp/dist; \
-    printf '%s  %s\n' "$WORDPRESS_ZIP_SHA256" wordpress.zip "$ACF_ZIP_SHA256" acf.zip "$TWO_FACTOR_ZIP_SHA256" two-factor.zip "$WP_ZH_TW_LANGPACK_SHA256" zh_TW.zip "$WP_CORE_CHECKSUMS_SHA256" wp-core-checksums.json | sha256sum -c -; \
+    printf '%s  %s\n' "$WORDPRESS_ZIP_SHA256" wordpress.zip "$TWO_FACTOR_ZIP_SHA256" two-factor.zip "$WP_ZH_TW_LANGPACK_SHA256" zh_TW.zip "$WP_CORE_CHECKSUMS_SHA256" wp-core-checksums.json | sha256sum -c -; \
     mkdir -p /opt/mysite; cp wp-core-checksums.json /opt/mysite/wp-core-checksums.json; \
     mkdir -p /var/www; unzip -q wordpress.zip -d /var/www; mv /var/www/wordpress /var/www/wp; \
     grep -q "\$wp_version = '${WORDPRESS_VERSION}'" /var/www/wp/wp-includes/version.php; \
     rm -rf /var/www/wp/wp-content/plugins/akismet /var/www/wp/wp-content/plugins/hello.php; \
-    unzip -q acf.zip -d /var/www/wp/wp-content/plugins; \
     unzip -q two-factor.zip -d /var/www/wp/wp-content/plugins; \
     mkdir -p /var/www/wp/wp-content/languages; unzip -q zh_TW.zip -d /var/www/wp/wp-content/languages; \
-    test -f /var/www/wp/wp-content/plugins/advanced-custom-fields/acf.php; \
     test -f /var/www/wp/wp-content/plugins/two-factor/two-factor.php; \
     rm -rf /tmp/dist
 COPY wp/plugins/site-content /var/www/wp/wp-content/plugins/site-content
 COPY wp/mu-plugins /var/www/wp/wp-content/mu-plugins
-COPY wp/acf-json /var/www/wp/wp-content/acf-json
 COPY wp/config/wp-config.template.php /var/www/wp/wp-config.php
 RUN set -eux; \
     find /var/www/wp/wp-content -name '.git*' -prune -exec rm -rf '{}' +; \
@@ -218,7 +214,7 @@ COPY infra/images/wordpress/jobs.sh /usr/local/bin/mysite-wp-jobs
 RUN set -eux; \
     chmod 0755 /usr/local/bin/mysite-wp-entrypoint /usr/local/bin/mysite-wp-jobs /usr/local/bin/wp; \
     chown www-data:www-data /var/www/wp/wp-content/uploads /var/www/wp/wp-content/upgrade; \
-    chmod -R a-w /var/www/wp/wp-admin /var/www/wp/wp-includes /var/www/wp/wp-content/plugins /var/www/wp/wp-content/mu-plugins /var/www/wp/wp-content/acf-json /var/www/wp/wp-content/languages; \
+    chmod -R a-w /var/www/wp/wp-admin /var/www/wp/wp-includes /var/www/wp/wp-content/plugins /var/www/wp/wp-content/mu-plugins /var/www/wp/wp-content/languages; \
     php -l /var/www/wp/wp-config.php
 ARG SOURCE_COMMIT=unknown
 LABEL org.opencontainers.image.source="https://github.com/Whenwhoengine/mysite" \

@@ -40,7 +40,6 @@ final class Outbox {
 		add_action( 'transition_post_status', array( self::class, 'on_transition' ), 100, 3 );
 		add_action( 'before_delete_post', array( self::class, 'on_before_delete' ), 10, 2 );
 		add_action( 'deleted_post', array( self::class, 'on_deleted' ), 100, 2 );
-		add_action( 'acf/save_post', array( self::class, 'on_acf_save' ), 100 );
 		add_action( 'set_object_terms', array( self::class, 'on_set_terms' ), 100, 4 );
 		foreach ( array( 'added_post_meta', 'updated_post_meta', 'deleted_post_meta' ) as $hook ) {
 			add_action( $hook, array( self::class, 'on_meta' ), 100, 3 );
@@ -89,15 +88,6 @@ final class Outbox {
 				self::observe_deleted( $post_id, $post_type, 'hook' );
 			} catch ( \Throwable $e ) {
 				Support::log( 'error', 'outbox_observe_failed', array( 'content_id' => $post_id, 'error' => $e->getMessage() ) );
-			}
-		}
-	}
-
-	public static function on_acf_save( $post_id ): void {
-		if ( is_numeric( $post_id ) && (int) $post_id > 0 ) {
-			$post = get_post( (int) $post_id );
-			if ( self::tracked( $post ) ) {
-				self::safe_observe( (int) $post_id, 'hook' );
 			}
 		}
 	}

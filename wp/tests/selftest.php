@@ -10,6 +10,7 @@
  */
 
 use SiteContent\Content_Model;
+use SiteContent\Fields;
 use SiteContent\Keyring;
 use SiteContent\Outbox;
 use SiteContent\Rest_Public;
@@ -182,6 +183,54 @@ foreach ( $ring_cases as $label => $raw ) {
 	$parsed = mysite_wp_parse_keyring( $raw );
 	$assert( is_string( $parsed ) && false === strpos( $parsed, $k1 ) && false === strpos( $parsed, $k2 ), 'keyring parse 拒絕（不含金鑰）: ' . $label );
 }
+
+// ---- 內容欄位（ADR-017，WordPress 內建 post meta）：清理與 REST 寫入前檢查（不寫入資料庫） ----
+$assert( '1' === Fields::sanitize_boolean( true ) && '1' === Fields::sanitize_boolean( '1' ) && '0' === Fields::sanitize_boolean( false ) && '0' === Fields::sanitize_boolean( '0' ), 'fields: 布林以 1／0 儲存（同 ACF 時期）' );
+$assert( 245 === Fields::sanitize_integer( '245' ) && 245 === Fields::sanitize_integer( 245 ) && '' === Fields::sanitize_integer( 0 ) && '' === Fields::sanitize_integer( '-3' ) && '' === Fields::sanitize_integer( 'abc' ) && '' === Fields::sanitize_integer( -5 ), 'fields: 正整數照存，其餘存空字串（同 ACF 時期）' );
+$assert( 'https://youtu.be/Abc-_123456' === Fields::sanitize_string( "  https://youtu.be/Abc-_123456\n" ) && '' === Fields::sanitize_string( array() ) && '' === Fields::sanitize_string( 'https://x/' . str_repeat( 'a', 3000 ) ), 'fields: 網址去空白與控制字元、超長清空' );
+$assert( Fields::protect( false, 'sc_youtube_url', 'post' ) && ! Fields::protect( false, 'not_ours', 'post' ) && ! Fields::protect( false, 'sc_youtube_url', 'user' ), 'fields: 只保護本外掛的 post meta' );
+$assert( ! Fields::can_edit( true, 'sc_exclude', 0 ), 'fields: 沒有內容 ID 不可寫' );
+$fields_request = static function ( array $meta ): WP_REST_Request {
+	$r = new WP_REST_Request( 'POST', '/wp/v2/x' );
+	$r->set_param( 'meta', $meta );
+	return $r;
+};
+$fields_post = static function ( string $type, string $status ): stdClass {
+	$p              = new stdClass();
+	$p->post_type   = $type;
+	$p->post_status = $status;
+	return $p;
+};
+$fields_cases = array(
+	'影片合法網址'         => array( 'sc_video', 'publish', array( 'sc_youtube_url' => 'https://youtu.be/Abc-_123456', 'sc_duration_seconds' => 245 ), null ),
+	'影片草稿可不填網址'   => array( 'sc_video', 'draft', array(), null ),
+	'影片非 YouTube'       => array( 'sc_video', 'draft', array( 'sc_youtube_url' => 'https://evil.example/watch?v=Abc-_123456' ), 'sc_youtube_url' ),
+	'影片發布未填網址'     => array( 'sc_video', 'publish', array(), 'sc_youtube_url' ),
+	'影片排程未填網址'     => array( 'sc_video', 'future', array( 'sc_youtube_url' => '' ), 'sc_youtube_url' ),
+	'長度超過上限'         => array( 'sc_video', 'draft', array( 'sc_duration_seconds' => 86401 ), 'sc_duration_seconds' ),
+	'長度為負數'           => array( 'sc_podcast', 'draft', array( 'sc_duration_seconds' => -1 ), 'sc_duration_seconds' ),
+	'長度 0 代表未填'      => array( 'sc_podcast', 'draft', array( 'sc_duration_seconds' => 0 ), null ),
+	'音訊網址非核准主機'   => array( 'sc_podcast', 'draft', array( 'sc_audio_url' => 'https://evil.example/a.mp3' ), 'sc_audio_url' ),
+	'音訊網址非 https'     => array( 'sc_podcast', 'draft', array( 'sc_audio_url' => 'javascript:alert(1)' ), 'sc_audio_url' ),
+	'音訊附件為負數'       => array( 'sc_podcast', 'draft', array( 'sc_audio_attachment' => -2 ), 'sc_audio_attachment' ),
+	'音訊附件不存在'       => array( 'sc_podcast', 'draft', array( 'sc_audio_attachment' => 999999999 ), 'sc_audio_attachment' ),
+	'音訊附件 0 代表未選'  => array( 'sc_podcast', 'draft', array( 'sc_audio_attachment' => 0, 'sc_audio_url' => '' ), null ),
+	'文章旗標不檢查網址'   => array( 'post', 'publish', array( 'sc_is_sample' => true, 'sc_exclude' => false ), null ),
+	'網址傳陣列'           => array( 'sc_podcast', 'draft', array( 'sc_audio_url' => array( 'x' ) ), 'sc_audio_url' ),
+	'旗標傳物件'           => array( 'post', 'draft', array( 'sc_is_sample' => array( 'a' => 1 ) ), 'sc_is_sample' ),
+	'網址超過 2048 字元'   => array( 'sc_video', 'draft', array( 'sc_youtube_url' => 'https://youtu.be/Abc-_123456?x=' . str_repeat( 'a', 2100 ) ), 'sc_youtube_url' ),
+);
+foreach ( $fields_cases as $label => list( $type, $status, $meta, $bad_field ) ) {
+	$result = Fields::validate( $fields_post( $type, $status ), $fields_request( $meta ) );
+	if ( null === $bad_field ) {
+		$assert( $result instanceof stdClass, 'fields validate 允許: ' . $label );
+	} else {
+		$data = is_wp_error( $result ) ? (array) $result->get_error_data() : array();
+		$assert( is_wp_error( $result ) && 'site_content_invalid_field' === $result->get_error_code() && 400 === ( $data['status'] ?? 0 ) && $bad_field === ( $data['field'] ?? '' ), 'fields validate 拒絕: ' . $label );
+	}
+}
+$prior_error = new WP_Error( 'x', 'x' );
+$assert( $prior_error === Fields::validate( $prior_error, $fields_request( array() ) ), 'fields validate: 保留先前的錯誤' );
 
 echo wp_json_encode(
 	array(

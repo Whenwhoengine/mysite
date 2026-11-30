@@ -307,7 +307,6 @@ final class Seed {
 		$meta               = (array) ( $data['meta_input'] ?? array() );
 		$meta[ self::KEY_META ] = $key;
 		$meta['sc_is_sample']   = '1';
-		$meta['_sc_is_sample']  = 'field_sc_is_sample';
 		$data['meta_input']     = $meta;
 		$data['comment_status'] = 'closed';
 		$data['ping_status']    = 'closed';
@@ -530,9 +529,7 @@ final class Seed {
 					'tags_input'    => array( 'sample', 'sample-video' ),
 					'meta_input'    => array(
 						'sc_youtube_url'       => $v[3],
-						'_sc_youtube_url'      => 'field_sc_youtube_url',
 						'sc_duration_seconds'  => $v[4],
-						'_sc_duration_seconds' => 'field_sc_video_duration',
 						'_thumbnail_id'        => self::$media[ $v[5] ],
 					),
 				)
@@ -560,9 +557,7 @@ final class Seed {
 				'tags_input'    => array( 'sample', 'sample-audio' ),
 				'meta_input'    => array(
 					'sc_audio_attachment'  => (string) self::$media['audio-episode-1'],
-					'_sc_audio_attachment' => 'field_sc_audio_attachment',
 					'sc_duration_seconds'  => '3',
-					'_sc_duration_seconds' => 'field_sc_podcast_duration',
 					'_thumbnail_id'        => self::$media['cover-3'],
 				),
 			)
@@ -582,9 +577,7 @@ final class Seed {
 				'tags_input'    => array( 'sample', 'sample-audio' ),
 				'meta_input'    => array(
 					'sc_audio_url'         => (string) wp_get_attachment_url( self::$media['audio-episode-2'] ),
-					'_sc_audio_url'        => 'field_sc_audio_url',
 					'sc_duration_seconds'  => '4',
-					'_sc_duration_seconds' => 'field_sc_podcast_duration',
 					'_thumbnail_id'        => self::$media['cover-4'],
 				),
 			)
