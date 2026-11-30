@@ -38,10 +38,12 @@ jobs:
           set -euo pipefail
           set -a; source infra/versions.env; set +a
           mkdir -p .runtime/results/audit
+          # 映像來源限流時改用另一個 digest 相同的來源（ADR-004）；拉不到就明講是外部問題，不當成稽核結果
+          img="$(bash scripts/ci/pull-base-image.sh "$COMPOSER_IMAGE_REF")" || { echo "composer audit 未執行：無法取得 Composer 映像（來源限流等外部問題）" | tee -a "$GITHUB_STEP_SUMMARY"; exit 20; }
           rc=0
-          docker run --rm -v "$PWD/app:/app:ro" -w /app -e COMPOSER_HOME=/tmp/c "${MYSITE_BASE_IMAGE_REGISTRY}/${COMPOSER_IMAGE_REF}" \
+          docker run --rm -v "$PWD/app:/app:ro" -w /app -e COMPOSER_HOME=/tmp/c "$img" \
             audit --locked --no-dev --format=json > .runtime/results/audit/composer-no-dev.json || rc=$?
-          docker run --rm -v "$PWD/app:/app:ro" -w /app -e COMPOSER_HOME=/tmp/c "${MYSITE_BASE_IMAGE_REGISTRY}/${COMPOSER_IMAGE_REF}" \
+          docker run --rm -v "$PWD/app:/app:ro" -w /app -e COMPOSER_HOME=/tmp/c "$img" \
             audit --locked --format=plain > .runtime/results/audit/composer-all.txt || true
           echo "composer audit（no-dev）exit=${rc}" >> "$GITHUB_STEP_SUMMARY"
           exit "$rc"
@@ -51,8 +53,9 @@ jobs:
         run: |
           set -euo pipefail
           set -a; source infra/versions.env; set +a
+          img="$(bash scripts/ci/pull-base-image.sh "$NODE_IMAGE_REF")" || { echo "npm audit 未執行：無法取得 Node 映像（來源限流等外部問題）" | tee -a "$GITHUB_STEP_SUMMARY"; exit 20; }
           rc=0
-          docker run --rm -v "$PWD/app:/app:ro" -w /app "${MYSITE_BASE_IMAGE_REGISTRY}/${NODE_IMAGE_REF}" \
+          docker run --rm -v "$PWD/app:/app:ro" -w /app "$img" \
             npm audit --omit=dev --audit-level=high --json > .runtime/results/audit/npm-omit-dev.json || rc=$?
           echo "npm audit（omit dev, high）exit=${rc}" >> "$GITHUB_STEP_SUMMARY"
           exit "$rc"
@@ -75,13 +78,17 @@ jobs:
             fi
             rm -rf "$d"
           done
-          if [ "${#refs[@]}" -eq 0 ]; then
-            refs=("${MYSITE_BASE_IMAGE_REGISTRY}/${PHP_FPM_IMAGE_REF}" "${MYSITE_BASE_IMAGE_REGISTRY}/${NGINX_IMAGE_REF}" "${MYSITE_BASE_IMAGE_REGISTRY}/${MYSQL_IMAGE_REF}")
-          fi
           rc=0
+          if [ "${#refs[@]}" -eq 0 ]; then
+            # 基底映像先拉到本機（來源限流時自動改用另一個 digest 相同的來源），Trivy 再從本機 Docker 讀取
+            for b in "$PHP_FPM_IMAGE_REF" "$NGINX_IMAGE_REF" "$MYSQL_IMAGE_REF"; do
+              if r="$(bash scripts/ci/pull-base-image.sh "$b")"; then refs+=("$r")
+              else echo "映像掃描未完成：無法取得 ${b}（來源限流等外部問題）" | tee -a "$GITHUB_STEP_SUMMARY"; rc=1; fi
+            done
+          fi
           for r in $(printf '%s\n' "${refs[@]}" | sort -u); do
             name="$(printf '%s' "$r" | tr '/:@' '___' | cut -c1-120)"
-            docker run --rm -e TRIVY_USERNAME -e TRIVY_PASSWORD "docker.io/${TRIVY_IMAGE_REF}" image --scanners vuln \
+            docker run --rm -e TRIVY_USERNAME -e TRIVY_PASSWORD -v /var/run/docker.sock:/var/run/docker.sock:ro "docker.io/${TRIVY_IMAGE_REF}" image --scanners vuln \
               --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 --no-progress --format table "$r" \
               > ".runtime/results/audit/trivy-${name}.txt" 2>&1 || rc=1
           done
