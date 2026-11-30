@@ -2,8 +2,9 @@
 /**
  * 內容欄位：以 WordPress 內建 post meta 註冊（取代 ACF，ADR-017）。
  *
- * 欄位與 meta key 與原 ACF 版完全相同，既有資料不需轉換；不設 default，未填欄位讀回仍是空字串，
- * 內容指紋（Content_Model::fingerprint）與舊資料一致，不會因改版而全面遞增版本。
+ * 欄位與 meta key 與原 ACF 版完全相同，既有資料不需轉換。儲存格式也比照 ACF：布林存 '1'／'0'、
+ * 整數未填存空字串；不設 default，未填欄位讀回仍是空字串。內容指紋（Content_Model::fingerprint）
+ * 因此與舊資料一致，改版本身不會讓內容遞增版本。
  *   影片    sc_youtube_url（YouTube 網址，發布前必填）、sc_duration_seconds（片長秒數，0＝未填）
  *   Podcast sc_audio_attachment（媒體庫音訊附件 ID，0＝未選）、sc_audio_url（核准 HTTPS 音訊網址）、sc_duration_seconds
  *   共用    sc_is_sample（示例內容）、sc_exclude（不在主站公開）
@@ -13,7 +14,9 @@
  *   - REST 只在 edit 情境回傳這些欄位（區塊編輯器用），公開的 /wp/v2 讀取看不到。
  *   - 標為受保護 meta：不出現在「自訂欄位」面板，避免繞過下方驗證。
  *   - 經 REST 寫入（含區塊編輯器與自動儲存）時由 validate() 檢查，不合格回 400 與中文說明。
- *   - revisions_enabled：修訂與自動儲存帶著欄位值，預覽快照的正文與欄位屬同一版本（API-12）。
+ *   - revisions_enabled（只限進預覽快照的欄位，不含 sc_exclude）：修訂與自動儲存帶著欄位值，
+ *     預覽快照的正文與欄位屬同一版本（API-12）。還原舊修訂時，舊修訂沒有的欄位保留現值，
+ *     不會被清空（ACF 時期的修訂沒有這些 meta）。
  *
  * 編輯畫面：assets/editor-fields.js 在區塊編輯器右側「文件」設定加上欄位面板（不需建置步驟）。
  *
@@ -39,6 +42,8 @@ final class Fields {
 			add_filter( 'rest_pre_insert_' . $post_type, array( self::class, 'validate' ), 10, 2 );
 		}
 		add_action( 'enqueue_block_editor_assets', array( self::class, 'enqueue_editor' ) );
+		add_action( 'wp_restore_post_revision', array( self::class, 'before_restore' ), 9, 2 );
+		add_action( 'wp_restore_post_revision', array( self::class, 'after_restore' ), 11, 2 );
 		add_filter( 'rest_request_before_callbacks', array( self::class, 'validate_autosave' ), 10, 3 );
 		add_filter( 'rest_request_after_callbacks', array( self::class, 'autosave_draft_meta' ), 10, 3 );
 	}
@@ -96,7 +101,7 @@ final class Fields {
 						'single'            => true,
 						'sanitize_callback' => array( self::class, 'sanitize_' . $def['type'] ),
 						'auth_callback'     => array( self::class, 'can_edit' ),
-						'revisions_enabled' => post_type_supports( $post_type, 'revisions' ),
+						'revisions_enabled' => in_array( $key, Content_Model::PREVIEW_META, true ) && post_type_supports( $post_type, 'revisions' ),
 						'show_in_rest'      => array(
 							'schema' => array(
 								'type'    => $def['type'],
@@ -107,6 +112,43 @@ final class Fields {
 				);
 			}
 		}
+	}
+
+	/** @var array<int,array<string,mixed>> 還原修訂時，舊修訂沒有、要保留現值的欄位。 */
+	private static array $restore_keep = array();
+
+	/**
+	 * 還原修訂前：記下「舊修訂上沒有」的欄位現值（核心接著會先刪除再從修訂複製，沒有的就會變成刪除）。
+	 *
+	 * @param mixed $post_id     內容 ID。
+	 * @param mixed $revision_id 修訂 ID。
+	 */
+	public static function before_restore( $post_id, $revision_id ): void {
+		$post_id                         = (int) $post_id;
+		self::$restore_keep[ $post_id ] = array();
+		$post_type                       = get_post_type( $post_id );
+		if ( ! $post_type || ! in_array( $post_type, Support::post_types(), true ) ) {
+			return;
+		}
+		foreach ( wp_post_revision_meta_keys( $post_type ) as $key ) {
+			if ( array_key_exists( $key, self::definitions() ) && ! metadata_exists( 'post', (int) $revision_id, $key ) && metadata_exists( 'post', $post_id, $key ) ) {
+				self::$restore_keep[ $post_id ][ $key ] = get_post_meta( $post_id, $key, true );
+			}
+		}
+	}
+
+	/**
+	 * 還原修訂後：把舊修訂沒有的欄位放回原值。
+	 *
+	 * @param mixed $post_id     內容 ID。
+	 * @param mixed $revision_id 修訂 ID（未使用）。
+	 */
+	public static function after_restore( $post_id, $revision_id ): void {
+		$post_id = (int) $post_id;
+		foreach ( self::$restore_keep[ $post_id ] ?? array() as $key => $value ) {
+			update_post_meta( $post_id, $key, wp_slash( $value ) );
+		}
+		unset( self::$restore_keep[ $post_id ] );
 	}
 
 	/**
@@ -131,25 +173,25 @@ final class Fields {
 	}
 
 	/**
-	 * 布林以 '1'／'' 儲存，與既有資料及 Content_Model 的 '1' === 判定一致。
+	 * 布林以 '1'／'0' 儲存，與 ACF 時期的資料及 Content_Model 的 '1' === 判定一致。
 	 *
 	 * @param mixed $value 輸入值。
 	 */
 	public static function sanitize_boolean( $value ): string {
-		return rest_sanitize_boolean( $value ) ? '1' : '';
+		return rest_sanitize_boolean( $value ) ? '1' : '0';
 	}
 
 	/**
+	 * 正整數照存；0、負數或非整數一律存空字串（＝未填，與 ACF 時期一致）。
+	 *
 	 * @param mixed $value 輸入值。
+	 * @return int|string
 	 */
-	public static function sanitize_integer( $value ): int {
-		if ( is_int( $value ) ) {
-			return max( 0, $value );
-		}
+	public static function sanitize_integer( $value ) {
 		if ( is_string( $value ) && preg_match( '/^\s*[0-9]{1,10}\s*$/', $value ) ) {
-			return (int) trim( $value );
+			$value = (int) trim( $value );
 		}
-		return 0;
+		return ( is_int( $value ) && $value > 0 ) ? $value : '';
 	}
 
 	/**
@@ -181,6 +223,18 @@ final class Fields {
 		$post_type = isset( $prepared_post->post_type ) ? (string) $prepared_post->post_type : ( $existing instanceof \WP_Post ? $existing->post_type : '' );
 		$meta      = $request->get_param( 'meta' );
 		$meta      = is_array( $meta ) ? $meta : array();
+		foreach ( self::definitions() as $key => $def ) {
+			if ( ! array_key_exists( $key, $meta ) ) {
+				continue;
+			}
+			$v = $meta[ $key ];
+			if ( null !== $v && ! is_scalar( $v ) ) {
+				return self::error( $key, '「' . $def['label'] . '」的格式不正確。' );
+			}
+			if ( 'string' === $def['type'] && is_string( $v ) && strlen( $v ) > self::URL_MAX ) {
+				return self::error( $key, '「' . $def['label'] . '」太長（上限 2048 字元）。' );
+			}
+		}
 		$value     = static function ( string $key ) use ( $meta, $existing ) {
 			if ( array_key_exists( $key, $meta ) ) {
 				return $meta[ $key ];
@@ -240,7 +294,8 @@ final class Fields {
 			return $response;
 		}
 		$post = self::autosave_parent( $request );
-		if ( null === $post ) {
+		// 沒有編輯權時不在這裡回應，交給核心的權限檢查回 401／403（本篩選器比權限檢查早執行）。
+		if ( null === $post || ! current_user_can( 'edit_post', $post->ID ) ) {
 			return $response;
 		}
 		$prepared              = new \stdClass();
@@ -290,9 +345,14 @@ final class Fields {
 		if ( (int) ( $data['id'] ?? 0 ) !== (int) $post->ID || ! in_array( $post->post_status, array( 'draft', 'auto-draft' ), true ) ) {
 			return $response;
 		}
-		$result = ( new \WP_REST_Post_Meta_Fields( $post->post_type ) )->update_value( $meta, (int) $post->ID );
+		$fields = new \WP_REST_Post_Meta_Fields( $post->post_type );
+		$result = $fields->update_value( $meta, (int) $post->ID );
 		if ( is_wp_error( $result ) ) {
 			Support::log( 'warning', 'autosave_meta_failed', array( 'content_id' => (int) $post->ID, 'error' => $result->get_error_message() ) );
+		} elseif ( $response instanceof \WP_REST_Response && isset( $data['meta'] ) ) {
+			// 回應原本帶的是寫入前的值；改成寫入後的值，編輯器才不會把欄位當成又被改回去。
+			$data['meta'] = $fields->get_value( (int) $post->ID, $request );
+			$response->set_data( $data );
 		}
 		return $response;
 	}

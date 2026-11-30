@@ -185,8 +185,8 @@ foreach ( $ring_cases as $label => $raw ) {
 }
 
 // ---- 內容欄位（ADR-017，WordPress 內建 post meta）：清理與 REST 寫入前檢查（不寫入資料庫） ----
-$assert( '1' === Fields::sanitize_boolean( true ) && '1' === Fields::sanitize_boolean( '1' ) && '' === Fields::sanitize_boolean( false ) && '' === Fields::sanitize_boolean( '0' ), 'fields: 布林以 1／空字串儲存' );
-$assert( 245 === Fields::sanitize_integer( '245' ) && 0 === Fields::sanitize_integer( '-3' ) && 0 === Fields::sanitize_integer( 'abc' ) && 0 === Fields::sanitize_integer( -5 ), 'fields: 整數只接受非負整數' );
+$assert( '1' === Fields::sanitize_boolean( true ) && '1' === Fields::sanitize_boolean( '1' ) && '0' === Fields::sanitize_boolean( false ) && '0' === Fields::sanitize_boolean( '0' ), 'fields: 布林以 1／0 儲存（同 ACF 時期）' );
+$assert( 245 === Fields::sanitize_integer( '245' ) && 245 === Fields::sanitize_integer( 245 ) && '' === Fields::sanitize_integer( 0 ) && '' === Fields::sanitize_integer( '-3' ) && '' === Fields::sanitize_integer( 'abc' ) && '' === Fields::sanitize_integer( -5 ), 'fields: 正整數照存，其餘存空字串（同 ACF 時期）' );
 $assert( 'https://youtu.be/Abc-_123456' === Fields::sanitize_string( "  https://youtu.be/Abc-_123456\n" ) && '' === Fields::sanitize_string( array() ) && '' === Fields::sanitize_string( 'https://x/' . str_repeat( 'a', 3000 ) ), 'fields: 網址去空白與控制字元、超長清空' );
 $assert( Fields::protect( false, 'sc_youtube_url', 'post' ) && ! Fields::protect( false, 'not_ours', 'post' ) && ! Fields::protect( false, 'sc_youtube_url', 'user' ), 'fields: 只保護本外掛的 post meta' );
 $assert( ! Fields::can_edit( true, 'sc_exclude', 0 ), 'fields: 沒有內容 ID 不可寫' );
@@ -216,6 +216,9 @@ $fields_cases = array(
 	'音訊附件不存在'       => array( 'sc_podcast', 'draft', array( 'sc_audio_attachment' => 999999999 ), 'sc_audio_attachment' ),
 	'音訊附件 0 代表未選'  => array( 'sc_podcast', 'draft', array( 'sc_audio_attachment' => 0, 'sc_audio_url' => '' ), null ),
 	'文章旗標不檢查網址'   => array( 'post', 'publish', array( 'sc_is_sample' => true, 'sc_exclude' => false ), null ),
+	'網址傳陣列'           => array( 'sc_podcast', 'draft', array( 'sc_audio_url' => array( 'x' ) ), 'sc_audio_url' ),
+	'旗標傳物件'           => array( 'post', 'draft', array( 'sc_is_sample' => array( 'a' => 1 ) ), 'sc_is_sample' ),
+	'網址超過 2048 字元'   => array( 'sc_video', 'draft', array( 'sc_youtube_url' => 'https://youtu.be/Abc-_123456?x=' . str_repeat( 'a', 2100 ) ), 'sc_youtube_url' ),
 );
 foreach ( $fields_cases as $label => list( $type, $status, $meta, $bad_field ) ) {
 	$result = Fields::validate( $fields_post( $type, $status ), $fields_request( $meta ) );

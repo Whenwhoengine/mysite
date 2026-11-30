@@ -8,7 +8,7 @@ import time
 import urllib.parse
 
 from wpct_lib import (CMS_BASE, Context, check, cms_host, contract, http_request, internal_get, make_png, make_wav,
-                      public_get, wp, wp_json)
+                      public_get, wp, wp_eval_json, wp_json)
 
 
 def _inputs(html: str) -> dict[str, str]:
@@ -157,6 +157,46 @@ def wp01(ctx: Context) -> str | None:
     check(public_get(f"/posts/{post_id}").status == 404, "撤下後單篇應 404")
     check(public_get("/search", {"q": "sc-contract-wp01-marker"}).json()["meta"]["total"] == 0, "撤下後搜尋不應有結果")
     check(public_get(f"/content/post/{post_id}/visibility").json()["data"]["visible"] is False, "撤下後 visibility 應為 false")
+    return None
+
+
+@contract("wp02_fields_revision_restore_and_autosave_permission", ["WP-02", "API-12"], "editor")
+def wp02_fields_restore(ctx: Context) -> str | None:
+    """還原修訂不會清空欄位或讓下架內容重新公開；沒有編輯權的自動儲存由核心回 401／403（ADR-017）。"""
+    s = ctx.editor_session()
+    stamp = str(int(time.time()))
+    vid = s.rest("POST", "/wp/v2/sc_video", {"title": f"還原測試影片 {stamp}", "status": "publish",
+                                             "meta": {"sc_youtube_url": "https://youtu.be/Restore-001", "sc_duration_seconds": 60}})
+    check(vid.status == 201, f"建立影片應 201，實得 {vid.status}：{vid.text[:200]}")
+    vid_id = ctx.track_post(vid.json()["id"])
+    # WordPress 在「更新」時才存修訂：第一次更新產生要還原的舊修訂，第二次更新產生現行版本。
+    first = s.rest("POST", f"/wp/v2/sc_video/{vid_id}", {"title": f"還原測試影片（第一版）{stamp}"})
+    check(first.status == 200, f"第一次修改應 200，實得 {first.status}")
+    upd = s.rest("POST", f"/wp/v2/sc_video/{vid_id}", {"title": f"還原測試影片（第二版）{stamp}",
+                                                       "meta": {"sc_youtube_url": "https://youtu.be/Restore-002", "sc_exclude": True}})
+    check(upd.status == 200, f"修改影片應 200，實得 {upd.status}")
+    info = wp_eval_json(f"""
+$revs = wp_get_post_revisions({vid_id}, array('orderby' => 'ID', 'order' => 'ASC', 'check_enabled' => false));
+$old = reset($revs);
+// 模擬 ACF 時期的舊修訂：修訂上沒有這些 meta。
+foreach (array('sc_youtube_url','sc_duration_seconds') as $k) {{ delete_metadata('post', $old->ID, $k); }}
+$keys = wp_post_revision_meta_keys('sc_video');
+wp_restore_post_revision($old->ID);
+echo wp_json_encode(array('keys' => array_values(array_filter($keys, fn($k) => strpos($k, 'sc_') === 0)),
+  'url' => get_post_meta({vid_id}, 'sc_youtube_url', true), 'dur' => get_post_meta({vid_id}, 'sc_duration_seconds', true),
+  'exclude' => get_post_meta({vid_id}, 'sc_exclude', true), 'title' => get_post({vid_id})->post_title));
+""")
+    check("sc_exclude" not in info["keys"], f"sc_exclude 不應啟用修訂（還原舊版不得解除下架）：{info['keys']}")
+    check(info["title"].startswith("還原測試影片（第一版）"), f"應已還原舊標題：{info['title']}")
+    check(info["url"] == "https://youtu.be/Restore-002" and str(info["dur"]) == "60", f"舊修訂沒有的欄位應保留現值，不得清空：{info}")
+    check(info["exclude"] == "1", f"還原舊修訂後仍應維持下架：{info}")
+    check(public_get(f"/videos/{vid_id}").status == 404, "下架的影片在還原後仍不得公開")
+
+    # 沒有編輯權：未登入的自動儲存要由核心回 401／403，不能先透露欄位驗證結果。
+    anon = http_request(CMS_BASE, "POST", f"/wp-json/wp/v2/sc_video/{vid_id}/autosaves",
+                        {"Content-Type": "application/json"}, json.dumps({"meta": {"sc_youtube_url": "https://evil.example/x"}}).encode(),
+                        host_header=cms_host())
+    check(anon.status in (401, 403), f"未登入的自動儲存應 401／403，實得 {anon.status}")
     return None
 
 

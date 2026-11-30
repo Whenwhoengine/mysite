@@ -344,7 +344,9 @@ echo wp_json_encode($out);
             f = got[key]
             check(f["type"] == typ and f["single"], f"{t}.{key} 型別應為單值 {typ}：{f}")
             check(f["context"] == ["edit"], f"{t}.{key} 只能在編輯情境經 REST 回傳：{f['context']}")
-            check(f["revisions"] and f["protected"] and f["auth"], f"{t}.{key} 應啟用修訂、受保護、有權限檢查：{f}")
+            check(f["protected"] and f["auth"], f"{t}.{key} 應為受保護 meta 且有權限檢查：{f}")
+            # 進預覽快照的欄位啟用修訂（API-12）；sc_exclude 不啟用，還原舊修訂不得解除下架。
+            check(f["revisions"] == (key != "sc_exclude"), f"{t}.{key} 修訂設定不符：{f['revisions']}")
     check(all(info["tables"].values()), f"外掛資料表缺漏：{info['tables']}")
     check(info["db_version"] == "1", "site_content_db_version 應為 1")
     # setup 冪等：再跑一次不出錯、資料表仍在。
