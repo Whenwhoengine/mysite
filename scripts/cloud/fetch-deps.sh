@@ -58,7 +58,7 @@ fetch wordpress.zip "$WORDPRESS_ZIP_URL" "$WORDPRESS_ZIP_SHA256"
 if command -v sha1sum >/dev/null; then
   printf '%s  %s\n' "$WORDPRESS_ZIP_SHA1" "$dist/wordpress.zip" | sha1sum -c --status - || ms_die "$EXIT_TEST_FAIL" "WordPress 官方 SHA-1 不符"
 fi
-fetch acf.zip "$ACF_SOURCE_URL" "$ACF_ZIP_SHA256"
+use_vendored acf.zip "${ACF_ZIP_FILE:-}" "$ACF_ZIP_SHA256"
 fetch two-factor.zip "$TWO_FACTOR_ZIP_URL" "$TWO_FACTOR_ZIP_SHA256"
 use_vendored zh_TW.zip "${WP_ZH_TW_LANGPACK_FILE:-}" "$WP_ZH_TW_LANGPACK_SHA256"
 fetch wp-core-checksums.json "$WP_CORE_CHECKSUMS_URL" "$WP_CORE_CHECKSUMS_SHA256"
