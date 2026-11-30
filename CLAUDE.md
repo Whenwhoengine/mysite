@@ -17,7 +17,7 @@
 - `bash scripts/cloud/bootstrap.sh --env=development`：首次建置／冪等補缺；`--env=testing` 為乾淨測試環境。
 - `bash scripts/cloud/up.sh --env=development`、`bash scripts/cloud/doctor.sh --env=development`。
 - `bash scripts/ci/verify.sh --scope=content|simulation`：測試入口（CI 共用）。
-- `bash scripts/cloud/composer.sh <args>`：以 PHP 8.5.12 容器跑 Composer（工作目錄 `app/`）。
+- `bash scripts/cloud/composer.sh <args>`：以執行期同版本 PHP（目前 8.5.13）容器跑 Composer（工作目錄 `app/`）。
 - artisan：`docker compose ... exec -u www-data app-php php artisan ...`（見 `scripts/lib/compose.sh` 的 `ms_compose`）。
 - 開發入口：主站 `http://mysite.localhost:8080`、CMS `http://cms.mysite.localhost:8081`（只綁 VM loopback，不是公開網址）。
 - Docker Hub 匿名拉取會 429：開發環境自動改用 digest 相同的 `public.ecr.aws/docker/library`（ADR-004）。
