@@ -465,7 +465,7 @@
       "id": "WP-02",
       "level": "P0",
       "source": "v5 §12／執行契約 §16",
-      "expected": "CPT、taxonomy、ACF JSON 重建後不需人工補欄位",
+      "expected": "CPT、taxonomy、內容欄位（外掛程式註冊）重建後不需人工補欄位",
       "scope": "content",
       "verification_venue": "ci",
       "status": "PASS",
@@ -618,15 +618,15 @@
       "id": "WP-09",
       "level": "P0",
       "source": "v5 §12／執行契約 §16",
-      "expected": "ACF 來源／版本／hash 可追溯，非不明替代外掛",
+      "expected": "不依賴第三方欄位外掛（ADR-017 移除 ACF）；剩餘第三方外掛來源／版本／hash 可追溯，非不明替代外掛",
       "scope": "content",
       "verification_venue": "ci",
       "status": "PASS",
       "tests": [
         "doctor:WP-CORE",
-        "wp-contract:wp09_acf_version_traceable",
+        "wp-contract:wp09_no_third_party_field_plugin",
         "doctor:WP-CORE",
-        "wp-contract:wp09_acf_version_traceable"
+        "wp-contract:wp09_no_third_party_field_plugin"
       ],
       "evidence": [
         "docs/evidence/gha-42367975052-1-content/summary.json",
@@ -1013,7 +1013,7 @@
       "id": "API-12",
       "level": "P0",
       "source": "v5 §12／執行契約 §16",
-      "expected": "預覽正文、ACF 與封面屬同一快照，非混合版本",
+      "expected": "預覽正文、內容欄位與封面屬同一快照，非混合版本",
       "scope": "content",
       "verification_venue": "ci",
       "status": "PASS",

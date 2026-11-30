@@ -55,7 +55,7 @@ WP 端錯誤碼：`site_content_not_found`(404)、`site_content_invalid_param`(4
 - 列表回應的 item 不含 `body_html`（欄位省略），其餘相同。
 - `video` 只在 `type=video` 出現；`podcast` 只在 `type=podcast` 出現。
 - 絕不回傳：使用者 email、登入名稱、密碼 hash、內部路徑、post_password、草稿正文、私人統計。
-- `is_sample`：內容是否為示例（ACF 欄位 `sc_is_sample` 或 meta）；Laravel 顯示「示例內容」標示。
+- `is_sample`：內容是否為示例（post meta `sc_is_sample`，由 site-content 外掛註冊；ADR-017 前由 ACF 提供編輯介面）；Laravel 顯示「示例內容」標示。
 - `content_version`：外掛維護的單調遞增整數（每次觀察到內容或狀態改變 +1）。
 
 ## 3. 端點

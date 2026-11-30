@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# 下載並驗證 WordPress 核心、ACF、Two Factor；zh_TW 語系包改用本專案保存的已查核副本（hash 依 infra/versions.env）。
+# 下載並驗證 WordPress 核心、Two Factor（內容欄位不用 ACF，ADR-017）；zh_TW 語系包改用本專案保存的已查核副本（hash 依 infra/versions.env）。
 # 成品放 .runtime/dist/（Git 忽略），供映像建置以 named context「dist」取用。
 set -Eeuo pipefail
 usage() {
@@ -58,7 +58,6 @@ fetch wordpress.zip "$WORDPRESS_ZIP_URL" "$WORDPRESS_ZIP_SHA256"
 if command -v sha1sum >/dev/null; then
   printf '%s  %s\n' "$WORDPRESS_ZIP_SHA1" "$dist/wordpress.zip" | sha1sum -c --status - || ms_die "$EXIT_TEST_FAIL" "WordPress 官方 SHA-1 不符"
 fi
-use_vendored acf.zip "${ACF_ZIP_FILE:-}" "$ACF_ZIP_SHA256"
 fetch two-factor.zip "$TWO_FACTOR_ZIP_URL" "$TWO_FACTOR_ZIP_SHA256"
 use_vendored zh_TW.zip "${WP_ZH_TW_LANGPACK_FILE:-}" "$WP_ZH_TW_LANGPACK_SHA256"
 fetch wp-core-checksums.json "$WP_CORE_CHECKSUMS_URL" "$WP_CORE_CHECKSUMS_SHA256"

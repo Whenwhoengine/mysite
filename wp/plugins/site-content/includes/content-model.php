@@ -16,14 +16,14 @@ final class Content_Model {
 	public const META_VERSION = '_sc_content_version';
 
 	/**
-	 * 影響公開內容的 meta（ACF 欄位與封面）；變更時重新觀察內容。
+	 * 影響公開內容的 meta（內容欄位與封面）；變更時重新觀察內容。
 	 */
 	public const WATCHED_META = array( '_thumbnail_id', 'sc_youtube_url', 'sc_duration_seconds', 'sc_audio_url', 'sc_audio_attachment', 'sc_is_sample', 'sc_exclude' );
 
 	/**
-	 * 進入預覽快照的 ACF 欄位。
+	 * 進入預覽快照的內容欄位（欄位定義見 includes/fields.php）。
 	 */
-	public const ACF_META = array( 'sc_youtube_url', 'sc_duration_seconds', 'sc_audio_url', 'sc_audio_attachment', 'sc_is_sample' );
+	public const PREVIEW_META = array( 'sc_youtube_url', 'sc_duration_seconds', 'sc_audio_url', 'sc_audio_attachment', 'sc_is_sample' );
 
 	public const YOUTUBE_HOSTS = array( 'youtube.com', 'www.youtube.com', 'm.youtube.com', 'music.youtube.com', 'youtu.be', 'www.youtu.be', 'youtube-nocookie.com', 'www.youtube-nocookie.com' );
 

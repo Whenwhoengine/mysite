@@ -50,14 +50,6 @@
   },
   "plugins": [
     {
-      "name": "advanced-custom-fields",
-      "version": "6.8.12",
-      "source_url": "https://www.advancedcustomfields.com/latest/",
-      "vendored_file": "infra/third-party/wordpress/acf-6.8.12.zip",
-      "sha256": "eabc431f9b44097cca3606d0ece9971ae5569b53a4949aaf3931e0a4baf2b1b6",
-      "license": "GPL-2.0-or-later"
-    },
-    {
       "name": "two-factor",
       "version": "0.17.0",
       "source_url": "https://downloads.wordpress.org/plugin/two-factor.0.17.0.zip",

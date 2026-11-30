@@ -109,7 +109,7 @@ require_once __DIR__ . '/setup.php';
 require_once __DIR__ . '/content-model.php';
 require_once __DIR__ . '/url-mapping.php';
 require_once __DIR__ . '/branding.php';
-require_once __DIR__ . '/acf.php';
+require_once __DIR__ . '/fields.php'; // 內容欄位（WordPress 內建 post meta；ADR-017 取代 ACF）
 require_once __DIR__ . '/rest-public.php';
 require_once __DIR__ . '/outbox.php';
 require_once __DIR__ . '/preview.php';
@@ -121,7 +121,7 @@ SiteContent\Setup::init();
 SiteContent\Content_Types::init();
 SiteContent\Url_Mapping::init();
 SiteContent\Branding::init();
-SiteContent\Acf_Integration::init();
+SiteContent\Fields::init();
 SiteContent\Rest_Public::init();
 SiteContent\Outbox::init();
 SiteContent\Preview::init();

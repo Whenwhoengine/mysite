@@ -51,7 +51,7 @@ def php_selftest(ctx: L.Context) -> str | None:
     L.check(bool(lines), f"selftest 沒有輸出（exit {res.code}）")
     out = json.loads(lines[-1])
     L.check(res.code == 0 and not out["failed"], f"selftest 失敗：{out['failed']}")
-    return f"{out['passed']} 項單元檢查（票券驗證、YouTube 解析、音訊來源、slug、選單網址、事件種類、退避）"
+    return f"{out['passed']} 項單元檢查（票券驗證、YouTube 解析、音訊來源、內容欄位驗證、slug、選單網址、事件種類、退避）"
 
 
 def registry_ids() -> set[str]:

@@ -22,23 +22,26 @@ def _inputs(html: str) -> dict[str, str]:
     return out
 
 
-def metabox_save(s, post_id: int, acf: dict[str, str]) -> int:
-    """模擬區塊編輯器儲存 ACF 欄位：送出 meta-box-loader 表單（ACF 在後臺的真實儲存路徑）。"""
+def editor_fields_loaded(s, post_id: int) -> None:
+    """區塊編輯器畫面載入本外掛的欄位面板腳本（取代 ACF 的欄位介面，ADR-017），且腳本本身可下載。"""
     page = s.request("GET", f"/wp-admin/post.php?post={post_id}&action=edit")
-    check(page.status == 200, f"編輯畫面應 200，實得 {page.status}")
-    m = re.search(r"_wpMetaBoxUrl\s*=\s*\"([^\"]+)\"", page.text)
-    check(m is not None, "編輯畫面缺少 meta box 儲存網址")
-    url = urllib.parse.urlsplit(m.group(1).replace("\\/", "/").replace("&amp;", "&"))
-    fields = _inputs(page.text)
-    keep = ("_wpnonce", "_wp_http_referer", "user_ID", "action", "originalaction", "post_type", "original_post_status",
-            "referredby", "_wp_original_http_referer", "post_ID", "_acf_nonce", "_acf_post_id", "_acf_screen", "_acf_validation")
-    form = {k: v for k, v in fields.items() if k in keep or k.startswith("acf[")}
-    check("_acf_nonce" in form and "_wpnonce" in form, "編輯畫面缺少 ACF 或 WordPress nonce")
-    form["_acf_validation"] = "0"
-    form.update({f"acf[{k}]": v for k, v in acf.items()})
-    resp = s.request("POST", f"{url.path}?{url.query}", {"Content-Type": "application/x-www-form-urlencoded"},
-                     urllib.parse.urlencode(form).encode())
-    return resp.status
+    check(page.status == 200 and "block-editor" in page.text, f"編輯畫面應 200 並載入區塊編輯器，實得 {page.status}")
+    tag = next((t for t in re.findall(r"<script\b[^>]*>", page.text) if re.search(r"\bid=(['\"])site-content-editor-fields-js\1", t)), None)
+    check(tag is not None, "編輯畫面未載入欄位面板腳本 site-content-editor-fields")
+    m = re.search(r"\bsrc=(['\"])([^'\"]*/site-content/assets/editor-fields\.js[^'\"]*)\1", tag)
+    check(m is not None, f"欄位面板腳本來源不符：{tag[:200]}")
+    src = urllib.parse.urlsplit(m.group(2).replace("&amp;", "&"))
+    js = http_request(CMS_BASE, "GET", src.path + ("?" + src.query if src.query else ""), host_header=cms_host())
+    check(js.status == 200 and "registerPlugin" in js.text and "sc_youtube_url" in js.text, f"欄位面板腳本無法下載或內容不符（HTTP {js.status}）")
+    check("javascript" in js.header("content-type"), f"欄位面板腳本 Content-Type 應為 JavaScript：{js.header('content-type')}")
+
+
+def _rejected_field(resp, field: str, label: str) -> None:
+    check(resp.status == 400, f"{label}：應回 400，實得 {resp.status}：{resp.text[:200]}")
+    body = resp.json()
+    check(body.get("code") == "site_content_invalid_field" and body.get("data", {}).get("field") == field,
+          f"{label}：錯誤碼或欄位不符：{body.get('code')}／{body.get('data')}")
+    check(re.search(r"[\u4e00-\u9fff]", body.get("message", "")) is not None, f"{label}：錯誤訊息應為中文：{body.get('message')}")
 
 
 def _cat_id(slug: str) -> int:
@@ -65,7 +68,7 @@ def wp01(ctx: Context) -> str | None:
     content = "<!-- wp:paragraph -->\n<p>契約測試正文 sc-contract-wp01-marker</p>\n<!-- /wp:paragraph -->"
     created = s.rest("POST", "/wp/v2/posts", {
         "title": f"契約測試文章 {stamp}", "content": content, "status": "publish", "excerpt": "契約測試摘要",
-        "categories": [_cat_id("sample-notes")], "featured_media": media_id, "acf": {"sc_is_sample": True},
+        "categories": [_cat_id("sample-notes")], "featured_media": media_id, "meta": {"sc_is_sample": True},
     })
     check(created.status == 201, f"建立文章應 201，實得 {created.status}：{created.text[:300]}")
     post_id = ctx.track_post(created.json()["id"])
@@ -74,7 +77,7 @@ def wp01(ctx: Context) -> str | None:
     check(pub.status == 200, f"公開 API 應讀得到新文章，實得 {pub.status}")
     item = pub.json()["data"]
     check(item["title"] == f"契約測試文章 {stamp}" and "sc-contract-wp01-marker" in item["body_html"], "公開 API 內容與編輯者輸入不符")
-    check(item["is_sample"] is True and item["cover"] and item["cover"]["alt"] == "契約測試封面替代文字", "ACF 示例旗標或封面未寫入")
+    check(item["is_sample"] is True and item["cover"] and item["cover"]["alt"] == "契約測試封面替代文字", "示例旗標或封面未寫入")
     v1 = item["content_version"]
     upd = s.rest("POST", f"/wp/v2/posts/{post_id}", {"title": f"契約測試文章（已修改）{stamp}"})
     check(upd.status == 200, f"修改文章應 200，實得 {upd.status}")
@@ -84,40 +87,60 @@ def wp01(ctx: Context) -> str | None:
     revs = s.rest("GET", f"/wp/v2/posts/{post_id}/revisions")
     check(revs.status == 200 and len(revs.json()) >= 1, "修改後應產生修訂紀錄")
 
-    # 影片（ACF YouTube 網址、片長）。
+    # 影片（YouTube 網址、片長；WordPress 內建欄位，ADR-017）。
     vid = s.rest("POST", "/wp/v2/sc_video", {
         "title": f"契約測試影片 {stamp}", "status": "publish", "content": "<!-- wp:paragraph --><p>影片介紹</p><!-- /wp:paragraph -->",
-        "acf": {"sc_youtube_url": "https://youtu.be/Contract-V1", "sc_duration_seconds": 125, "sc_is_sample": True},
+        "meta": {"sc_youtube_url": "https://youtu.be/Contract-V1", "sc_duration_seconds": 125, "sc_is_sample": True},
     })
     check(vid.status == 201, f"建立影片應 201，實得 {vid.status}：{vid.text[:300]}")
     vid_id = ctx.track_post(vid.json()["id"])
     v = public_get(f"/videos/{vid_id}").json()["data"]["video"]
     check(v == {"youtube_id": "Contract-V1", "youtube_url": "https://www.youtube.com/watch?v=Contract-V1", "duration_seconds": 125}, f"影片欄位不符：{v}")
-    upd = s.rest("POST", f"/wp/v2/sc_video/{vid_id}", {"acf": {"sc_youtube_url": "https://www.youtube.com/watch?v=Contract-V2"}})
+    upd = s.rest("POST", f"/wp/v2/sc_video/{vid_id}", {"meta": {"sc_youtube_url": "https://www.youtube.com/watch?v=Contract-V2"}})
     check(upd.status == 200, f"修改影片應 200，實得 {upd.status}")
     check(public_get(f"/videos/{vid_id}").json()["data"]["video"]["youtube_id"] == "Contract-V2", "影片網址修改未反映")
-    # ACF 在區塊編輯器的真實儲存路徑（meta-box-loader 表單）→ acf/save_post → 版本遞增與事件。
+    # 區塊編輯器的真實儲存路徑：欄位值隨文章經 REST 一起送出 → meta hook → 版本遞增與事件。
+    editor_fields_loaded(s, vid_id)
     before = public_get(f"/videos/{vid_id}").json()["data"]["content_version"]
-    status = metabox_save(s, vid_id, {"field_sc_youtube_url": "https://www.youtube.com/watch?v=Contract-V4", "field_sc_video_duration": "300"})
-    check(status in (200, 302), f"meta box 儲存應成功，實得 {status}")
+    saved = s.rest("POST", f"/wp/v2/sc_video/{vid_id}", {"meta": {"sc_youtube_url": "https://www.youtube.com/watch?v=Contract-V4", "sc_duration_seconds": 300}})
+    check(saved.status == 200, f"編輯器儲存欄位應 200，實得 {saved.status}：{saved.text[:200]}")
+    check(saved.json().get("meta", {}).get("sc_youtube_url") == "https://www.youtube.com/watch?v=Contract-V4", "編輯情境的回應應帶回欄位值")
     after = public_get(f"/videos/{vid_id}").json()["data"]
-    check(after["video"]["youtube_id"] == "Contract-V4" and after["video"]["duration_seconds"] == 300, f"meta box 儲存的 ACF 值未反映：{after['video']}")
-    check(after["content_version"] > before, "ACF 欄位變更應遞增 content_version")
+    check(after["video"]["youtube_id"] == "Contract-V4" and after["video"]["duration_seconds"] == 300, f"編輯器儲存的欄位值未反映：{after['video']}")
+    check(after["content_version"] > before, "欄位變更應遞增 content_version")
     events = [e for e in wp_json("site-content", "outbox", "list", f"--content-id={vid_id}", "--format=json", "--fields=event_type,content_version")]
-    check(any(e["event_type"] == "content.updated" and int(e["content_version"]) == after["content_version"] for e in events), "ACF 欄位變更應產生對應版本的 content.updated 事件")
-    bad = s.rest("POST", "/wp/v2/sc_video", {"title": "非 YouTube", "status": "draft", "acf": {"sc_youtube_url": "https://evil.example/watch?v=Contract-V3"}})
-    if bad.status == 201:
-        ctx.track_post(bad.json()["id"])
+    check(any(e["event_type"] == "content.updated" and int(e["content_version"]) == after["content_version"] for e in events), "欄位變更應產生對應版本的 content.updated 事件")
+
+    # 欄位值只在編輯情境可見：公開的 /wp/v2 讀取看不到（ACF 時代會整組公開）。
+    anon = http_request(CMS_BASE, "GET", f"/wp-json/wp/v2/sc_video/{vid_id}", host_header=cms_host())
+    check(anon.status == 200, f"未登入讀取已發布影片應 200，實得 {anon.status}")
+    anon_meta = anon.json().get("meta") or {}
+    check(not any(k.startswith("sc_") for k in anon_meta), f"未登入者不應看到內容欄位：{sorted(anon_meta)}")
+
+    # 伺服器端驗證：不合格的值回 400 與中文說明，且不建立內容。
+    _rejected_field(s.rest("POST", "/wp/v2/sc_video", {"title": "非 YouTube", "status": "draft", "meta": {"sc_youtube_url": "https://evil.example/watch?v=Contract-V3"}}),
+                    "sc_youtube_url", "非 YouTube 網址")
+    _rejected_field(s.rest("POST", "/wp/v2/sc_video", {"title": "沒有網址就發布", "status": "publish"}), "sc_youtube_url", "影片未填網址就發布")
+    _rejected_field(s.rest("POST", f"/wp/v2/sc_video/{vid_id}", {"meta": {"sc_youtube_url": ""}}), "sc_youtube_url", "已發布影片清空網址")
+    _rejected_field(s.rest("POST", f"/wp/v2/sc_video/{vid_id}", {"meta": {"sc_duration_seconds": 90000}}), "sc_duration_seconds", "片長超過上限")
+    check(public_get(f"/videos/{vid_id}").json()["data"]["video"]["youtube_id"] == "Contract-V4", "被拒絕的修改不得寫入")
+    draft = s.rest("POST", "/wp/v2/sc_video", {"title": f"契約測試影片草稿 {stamp}", "status": "draft"})
+    check(draft.status == 201, f"草稿影片可先不填網址，應 201，實得 {draft.status}")
+    ctx.track_post(draft.json()["id"])
 
     # Podcast（媒體庫音訊附件）。
     pod = s.rest("POST", "/wp/v2/sc_podcast", {
         "title": f"契約測試 Podcast {stamp}", "status": "publish", "featured_media": media_id,
-        "acf": {"sc_audio_attachment": audio_id, "sc_duration_seconds": 1},
+        "meta": {"sc_audio_attachment": audio_id, "sc_duration_seconds": 1},
     })
     check(pod.status == 201, f"建立 Podcast 應 201，實得 {pod.status}：{pod.text[:300]}")
     pod_id = ctx.track_post(pod.json()["id"])
     p = public_get(f"/podcasts/{pod_id}").json()["data"]["podcast"]
     check(p is not None and p["audio_mime"] == "audio/wav" and p["audio_url"].endswith(".wav") and p["duration_seconds"] == 1, f"Podcast 音訊欄位不符：{p}")
+    _rejected_field(s.rest("POST", f"/wp/v2/sc_podcast/{pod_id}", {"meta": {"sc_audio_attachment": media_id}}), "sc_audio_attachment", "音訊欄位選了圖片")
+    _rejected_field(s.rest("POST", f"/wp/v2/sc_podcast/{pod_id}", {"meta": {"sc_audio_url": "https://evil.example/a.mp3"}}), "sc_audio_url", "未核准主機的音訊網址")
+    _rejected_field(s.rest("POST", f"/wp/v2/sc_podcast/{pod_id}", {"meta": {"sc_audio_url": "javascript:alert(1)"}}), "sc_audio_url", "非 https 音訊網址")
+    check(public_get(f"/podcasts/{pod_id}").json()["data"]["podcast"]["audio_url"].endswith(".wav"), "被拒絕的音訊修改不得寫入")
 
     # 頁面。
     page = s.rest("POST", "/wp/v2/pages", {"title": f"契約測試頁面 {stamp}", "status": "publish", "content": "<!-- wp:paragraph --><p>頁面正文</p><!-- /wp:paragraph -->"})
@@ -142,11 +165,11 @@ def wp04(ctx: Context) -> str | None:
     s = ctx.editor_session()
     for path in ("/wp-admin/plugins.php", "/wp-admin/users.php", "/wp-admin/user-new.php", "/wp-admin/options-general.php",
                  "/wp-admin/options-general.php?page=mysite-brand", "/wp-admin/plugin-install.php", "/wp-admin/themes.php",
-                 "/wp-admin/nav-menus.php", "/wp-admin/edit.php?post_type=acf-field-group"):
+                 "/wp-admin/nav-menus.php"):
         r = s.request("GET", path)
         check(r.status == 403 or (r.status in (301, 302) and "wp-login" in r.header("location")), f"編輯者存取 {path} 應被拒，實得 {r.status}")
     checks = [
-        ("GET", "/wp/v2/plugins", None), ("POST", "/wp/v2/plugins/advanced-custom-fields/acf", {"status": "inactive"}),
+        ("GET", "/wp/v2/plugins", None), ("POST", "/wp/v2/plugins/two-factor/two-factor", {"status": "inactive"}),
         ("POST", "/wp/v2/users", {"username": "contract-x", "email": "x@mysite.invalid", "password": "Contract-Password-123!"}),
         ("POST", "/wp/v2/settings", {"title": "contract"}), ("GET", "/wp/v2/settings", None),
         ("POST", "/wp/v2/users/me", {"roles": ["administrator"]}),

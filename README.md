@@ -9,7 +9,7 @@
 | 路徑 | 內容 |
 |---|---|
 | `app/` | Laravel 專案根（公開前臺、內容整合、模擬商店、管理後臺） |
-| `wp/` | WordPress 自製外掛 `site-content`、mu-plugins、ACF 欄位 JSON、wp-config 模板 |
+| `wp/` | WordPress 自製外掛 `site-content`（含內容欄位，ADR-017）、mu-plugins、wp-config 模板 |
 | `infra/` | Dockerfile、Compose（base／dev／ci／prod）、Nginx、PHP 安全設定、MySQL 初始化、systemd |
 | `scripts/` | 雲端啟動、CI、部署、備份還原腳本（皆有 `--help`） |
 | `tests/` | 驗收登錄表、契約、E2E、安全測試 |

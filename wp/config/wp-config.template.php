@@ -242,7 +242,6 @@ define( 'CONCATENATE_SCRIPTS', false );
 if ( $mysite_env !== 'development' ) {
 	define( 'FORCE_SSL_ADMIN', true );
 }
-define( 'ACF_JSON_PATH', __DIR__ . '/wp-content/acf-json' );
 
 $table_prefix = 'wp_';
 

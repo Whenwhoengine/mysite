@@ -6,7 +6,6 @@ services:
     volumes:
       - ../wp/plugins/site-content:/var/www/wp/wp-content/plugins/site-content:ro
       - ../wp/mu-plugins:/var/www/wp/wp-content/mu-plugins:ro
-      - ../wp/acf-json:/var/www/wp/wp-content/acf-json:ro
       - ../tests/fixtures:/opt/mysite/fixtures:ro
 
   wp-jobs:
@@ -15,7 +14,6 @@ services:
     volumes:
       - ../wp/plugins/site-content:/var/www/wp/wp-content/plugins/site-content:ro
       - ../wp/mu-plugins:/var/www/wp/wp-content/mu-plugins:ro
-      - ../wp/acf-json:/var/www/wp/wp-content/acf-json:ro
       - ../tests/fixtures:/opt/mysite/fixtures:ro
 
   wp-web:

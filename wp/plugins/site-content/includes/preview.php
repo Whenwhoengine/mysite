@@ -279,7 +279,7 @@ final class Preview {
 	}
 
 	/**
-	 * 建立快照：最新 autosave（若較新）或內容本身；正文、ACF 欄位、封面寫入同一份 JSON。
+	 * 建立快照：最新 autosave（若較新）或內容本身；正文、內容欄位、封面寫入同一份 JSON。
 	 *
 	 * @return array{snapshot_id:string,revision_id:int,content_type:string,item:array<string,mixed>}
 	 */
@@ -295,7 +295,7 @@ final class Preview {
 			$override['content'] = $autosave->post_content;
 			$override['excerpt'] = $autosave->post_excerpt;
 			$rev_id              = (int) $autosave->ID;
-			foreach ( Content_Model::ACF_META as $key ) {
+			foreach ( Content_Model::PREVIEW_META as $key ) {
 				if ( metadata_exists( 'post', $autosave->ID, $key ) ) {
 					$override['meta'][ $key ] = get_post_meta( $autosave->ID, $key, true );
 				}
@@ -320,7 +320,7 @@ final class Preview {
 				$rev_id = (int) $post->ID; // 修訂停用時以內容 ID 代表目前保存版本。
 			}
 		}
-		foreach ( Content_Model::ACF_META as $key ) {
+		foreach ( Content_Model::PREVIEW_META as $key ) {
 			if ( ! array_key_exists( $key, $override['meta'] ) ) {
 				$override['meta'][ $key ] = get_post_meta( $post->ID, $key, true );
 			}

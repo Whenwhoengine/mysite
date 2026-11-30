@@ -2,7 +2,7 @@
 /**
  * 內容型別（影片、Podcast）、選單位置與受保護 meta 註冊。
  *
- * ACF 只提供欄位 UI，不重複註冊這兩個 CPT（見 includes/acf.php）。
+ * 內容欄位（YouTube 網址、音訊等）在 includes/fields.php 以內建 post meta 註冊（ADR-017）。
  *
  * @package SiteContent
  */
