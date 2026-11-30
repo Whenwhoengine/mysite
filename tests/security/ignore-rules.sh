@@ -13,9 +13,8 @@ must_ignore=(
 )
 must_track=(
   ".env.example" "app/.env.example" "app/composer.lock" "app/package-lock.json" "wp/plugins/site-content/site-content.php"
-  "wp/acf-json/group_example.json" "app/database/migrations/2026_01_01_000000_example.php" "tests/fixtures/media/sample.wav"
+  "wp/plugins/site-content/assets/editor-fields.js" "app/database/migrations/2026_01_01_000000_example.php" "tests/fixtures/media/sample.wav"
   "infra/third-party/wordpress/zh_TW-7.1.4.zip"
-  "infra/third-party/wordpress/acf-6.8.12.zip"
   "infra/third-party/wordpress/zh_TW-7.1.5.zip"
 )
 for p in "${must_ignore[@]}"; do
