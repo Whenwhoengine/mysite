@@ -9,17 +9,17 @@
     "digest": "sha256:d553ecd923f2c205b416b0823015d9dc1553ac6f45cc9eda534eccb5fa7fd1d9"
   },
   "wordpress": {
-    "version": "7.1.4",
-    "source_url": "https://downloads.wordpress.org/release/wordpress-7.1.4.zip",
-    "sha256": "a147146c159362778ecbbbfb07bb20ddf4e85b130f971c824e656a8f938c5f87",
-    "official_sha1": "b552c39cd95d89895b4e7a55af53a03687aff4f6",
-    "core_checksums_sha256": "10cf841c0a63458cf9a361a9c7758aac5e3bb1051e9ab64ba22989c598034827",
+    "version": "7.1.5",
+    "source_url": "https://downloads.wordpress.org/release/wordpress-7.1.5.zip",
+    "sha256": "cd44160a3fcce179fe170331132fcfc05e84e2f9284e2aad38df2aea6edaeab1",
+    "official_sha1": "d7d004a092a4e8f2b28dc8f4089a11fea9a38807",
+    "core_checksums_sha256": "9bbf7d304e23cdca5c0621bc5644dc56ce14fdd0e5b966edc99643ed7337660e",
     "locale_pack": {
       "locale": "zh_TW",
-      "version": "7.1.4",
-      "sha256": "a5fe391e41ec1e9f0681b7d4be8aeeaeaaa5c0cc142ce90b481c9bafb3e28ce2",
-      "vendored_file": "infra/third-party/wordpress/zh_TW-7.1.4.zip",
-      "source_url": "https://downloads.wordpress.org/translation/core/7.1.4/zh_TW.zip"
+      "version": "7.1.5",
+      "sha256": "62cb9a019b8f1dcbac3ef563fdf7cce8da9a61849f41ef49b1fc28dc8e6532c3",
+      "vendored_file": "infra/third-party/wordpress/zh_TW-7.1.5.zip",
+      "source_url": "https://downloads.wordpress.org/translation/core/7.1.5/zh_TW.zip"
     }
   },
   "laravel": {

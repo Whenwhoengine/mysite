@@ -4,7 +4,8 @@
 
 | 檔案 | 來源 | SHA-256 | 取得與查核 |
 |---|---|---|---|
-| `wordpress/zh_TW-7.1.4.zip` | WordPress.org 翻譯 API 對 WordPress 7.1.4 回傳的 zh_TW 套件（`https://downloads.wordpress.org/translation/core/7.1.4/zh_TW.zip`） | `a5fe391e41ec1e9f0681b7d4be8aeeaeaaa5c0cc142ce90b481c9bafb3e28ce2` | 2026-11-07 取得（API `updated` 2026-11-07 07:09:43 UTC），查核紀錄見 `docs/版本查核.md`「語系包重新固定」 |
+| `wordpress/zh_TW-7.1.4.zip` | WordPress.org 翻譯 API 對 WordPress 7.1.4 回傳的 zh_TW 套件（`https://downloads.wordpress.org/translation/core/7.1.4/zh_TW.zip`） | `a5fe391e41ec1e9f0681b7d4be8aeeaeaaa5c0cc142ce90b481c9bafb3e28ce2` | 2026-11-07 取得（API `updated` 2026-11-07 07:09:43 UTC），查核紀錄見 `docs/版本查核.md`「語系包重新固定」 |（2026-11-30 起改用 7.1.5 套件，此檔保留供追溯）
+| `wordpress/zh_TW-7.1.5.zip` | WordPress.org 翻譯 API 對 WordPress 7.1.5 回傳的 zh_TW 套件（`https://downloads.wordpress.org/translation/core/7.1.5/zh_TW.zip`） | `62cb9a019b8f1dcbac3ef563fdf7cce8da9a61849f41ef49b1fc28dc8e6532c3` | 2026-11-30 取得（API `updated` 2026-11-07 16:47:28 UTC），查核紀錄見 `docs/版本查核.md`「PHP、Nginx、MySQL 映像與 Composer 套件安全更新」 |
 | `wordpress/acf-6.8.12.zip` | ACF 官方供應頁 `https://www.advancedcustomfields.com/latest/`（只提供最新版） | `eabc431f9b44097cca3606d0ece9971ae5569b53a4949aaf3931e0a4baf2b1b6` | 2026-11-30 取得，查核紀錄見 `docs/版本查核.md`「PHP、Nginx、MySQL 映像與 Composer 套件安全更新」 |
 
 ## 為什麼要自己保存

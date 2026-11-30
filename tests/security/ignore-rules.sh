@@ -16,6 +16,7 @@ must_track=(
   "wp/acf-json/group_example.json" "app/database/migrations/2026_01_01_000000_example.php" "tests/fixtures/media/sample.wav"
   "infra/third-party/wordpress/zh_TW-7.1.4.zip"
   "infra/third-party/wordpress/acf-6.8.12.zip"
+  "infra/third-party/wordpress/zh_TW-7.1.5.zip"
 )
 for p in "${must_ignore[@]}"; do
   if ! git check-ignore -q --no-index "$p"; then echo "FAIL：應被忽略但未被忽略：$p"; fail=1; fi
