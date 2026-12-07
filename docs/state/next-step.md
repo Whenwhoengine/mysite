@@ -18,6 +18,7 @@
 - 2026-11-30 安全更新與 ADR-017：
   - PR #10（已合併）：PHP 8.5.13、Nginx 1.30.8、MySQL 映像重建版、Symfony／webauthn-lib 修補版、WordPress 7.1.5 與 zh_TW 7.1.5 語系包。
   - ADR-017（PR #11）：移除 ACF，內容欄位改由 site-content 以 WordPress 內建 post meta 註冊（`includes/fields.php`、`assets/editor-fields.js`）。CI run 46386015366（受測 `35a21fb`）content 與 simulation 全綠，證據 `docs/evidence/gha-46386015366-1-*`；WP 契約新增 `wp02_fields_revision_restore_and_autosave_permission`、改寫 `wp09_no_third_party_field_plugin`；selftest 116 項。不再使用的 ACF 檔案（三個欄位 JSON、外掛內 ACF 整合檔、保存的 ACF 安裝檔）已經委託人同意刪除。
+- 2026-12-07 dependency-audit 告警：`laravel/framework` 13.40.0 有 16 則安全公告，更新到 13.45.0；MySQL 換官方 2026-12-02 重建版（系統套件漏洞 9 → 0）。紀錄見 `docs/版本查核.md` 最後一節。
 - 目前任務：`M9A-01`（staging 主機開通與部署），被 BLK-HOST-01、BLK-DNS-01 阻擋，等委託人提供主機與網域。
 - 第一個可執行的下一步：委託人提供常駐 Linux 主機（或核准供應商與月費上限）與網域後，依 `docs/runbooks/主機開通.md` 的 P0–P8 進行，再跑 staging 驗收（OPS-02、08、09、10、13）。
 - 尚待真實環境的其他驗收：
