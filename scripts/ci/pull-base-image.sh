@@ -6,7 +6,7 @@ set -Eeuo pipefail
 usage() {
   cat <<'USAGE'
 用法：scripts/ci/pull-base-image.sh <映像參照>
-  <映像參照>  不含來源的參照，必須帶 digest，例如 composer:2.11.1@sha256:<64 位 hex>
+  <映像參照>  不含來源的參照，必須帶 digest，例如 composer:2.11.4@sha256:<64 位 hex>
 依序嘗試 $MYSITE_BASE_IMAGE_REGISTRY（未設定時用 public.ecr.aws/docker/library）與另一個來源
 （docker.io/library 與 public.ecr.aws/docker/library 互為備援）；兩者內容以 digest 保證相同。
 每個來源最多拉 2 次（間隔 5 秒），每次上限 300 秒（暫定）。
