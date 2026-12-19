@@ -4,9 +4,9 @@
   "source_commit": null,
   "platform": "linux/amd64",
   "php": {
-    "version": "8.5.13",
-    "image": "php:8.5.13-fpm-trixie",
-    "digest": "sha256:d553ecd923f2c205b416b0823015d9dc1553ac6f45cc9eda534eccb5fa7fd1d9"
+    "version": "8.5.14",
+    "image": "php:8.5.14-fpm-trixie",
+    "digest": "sha256:35085904729fc0bf800edc2269e1db176ce268eb4eb22e5c7b49795fbcc6bd0c"
   },
   "wordpress": {
     "version": "7.1.5",
@@ -23,25 +23,25 @@
     }
   },
   "laravel": {
-    "version": "13.45.0",
+    "version": "13.48.0",
     "skeleton": "laravel/laravel 13.11.0",
     "composer_lock_sha256": null
   },
   "mysql": {
     "version": "8.4.13",
-    "image_digest": "sha256:dda33f32f0a2dce4cdbf3ffc3ea4db2a99d8f3fa4f22ad41986995f5b9fa46e5"
+    "image_digest": "sha256:2eefa37102820b382a2655dd5f0d3c237dc9e7101881cf8606f0552b134676ac"
   },
   "nginx": {
-    "version": "1.30.8",
-    "image_digest": "sha256:755983e0e0e568e4c86297cc91485d7a6f9fb73e42d8a19cdba3eac9e8b8cfc9"
+    "version": "1.30.9",
+    "image_digest": "sha256:2ece2c0e9b7e6585b9877609bb3d843d8fd336abc61a05b5b11661e313fdc442"
   },
   "composer": {
-    "version": "2.11.1",
-    "image_digest": "sha256:5190d9b445add2fa26090108273cb1ef1e1af98175201c737b85b3c4f90fbf7c"
+    "version": "2.11.4",
+    "image_digest": "sha256:d301f89c4b4af25be5c735b80cac42e3caaa06c638006b10fa81ab39c4d92646"
   },
   "node": {
-    "version": "26.13.0",
-    "image_digest": "sha256:e4db4c914bf8ad241bd24804fc25d272d89bad97e68cdc8a1414862790a02c39",
+    "version": "26.15.1",
+    "image_digest": "sha256:733cc443cf6497f7bbaa3e522c0367f36a806b53713eae68cbc28bfbc5e8849b",
     "package_lock_sha256": null
   },
   "wp_cli": {
